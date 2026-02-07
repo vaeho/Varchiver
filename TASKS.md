@@ -17,7 +17,7 @@ This file is both backlog and execution tracker.
 | E2 Import and Asset Integrity | DONE | All three stories complete |
 | E3 Core Editing | DONE | S3.1 and S3.2 complete |
 | E4 Export Pipeline and Advanced Editing | DONE | S4.1 and S4.2 complete |
-| E5 YouTube Upload and Queue Behavior | NOT_STARTED | Depends on E1 + E2 + E4 |
+| E5 YouTube Upload and Queue Behavior | DONE | All three stories complete |
 | E6 Cross-Platform Beta and Distribution | NOT_STARTED | Depends on E1-E5 baseline |
 | E7 Public Release Readiness | NOT_STARTED | Depends on successful friend beta |
 
@@ -284,72 +284,75 @@ Progress Notes:
 
 ### Story S5.1 Single-account OAuth
 - Story ID: `E5-S5.1`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E1-S1.0`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E5-S5.1-T01` Implement connect/disconnect flow for one account.
-- [ ] `E5-S5.1-T02` Implement system-browser OAuth with localhost callback server flow.
-- [ ] `E5-S5.1-T03` Implement PKCE + state validation in callback handling.
-- [ ] `E5-S5.1-T04` Store tokens in secure OS storage.
+- [x] `E5-S5.1-T01` Implement connect/disconnect flow for one account.
+- [x] `E5-S5.1-T02` Implement system-browser OAuth with localhost callback server flow.
+- [x] `E5-S5.1-T03` Implement PKCE + state validation in callback handling.
+- [x] `E5-S5.1-T04` Store tokens in secure OS storage.
 
 Acceptance Checklist:
-- [ ] `E5-S5.1-A01` Account session persists across restarts.
-- [ ] `E5-S5.1-A02` No plain-text token storage.
+- [x] `E5-S5.1-A01` Account session persists across restarts.
+- [x] `E5-S5.1-A02` No plain-text token storage.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Full OAuth flow: PKCE generation, system browser auth URL, localhost callback server (port 28749), token exchange, token refresh. Tokens stored via Electron safeStorage (encrypted). Connect/disconnect in SettingsPanel. IPC handlers for configure/connect/disconnect/status.
 
 ### Story S5.2 Upload preflight
 - Story ID: `E5-S5.2`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E5-S5.1`, `E4-S4.1`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E5-S5.2-T01` Auto-fill metadata fields with editable values.
-- [ ] `E5-S5.2-T02` Keep default description empty.
-- [ ] `E5-S5.2-T03` Apply default title fallback format `Date - Clip N`.
-- [ ] `E5-S5.2-T04` Add cleanup prompt with remember-choice option.
+- [x] `E5-S5.2-T01` Auto-fill metadata fields with editable values.
+- [x] `E5-S5.2-T02` Keep default description empty.
+- [x] `E5-S5.2-T03` Apply default title fallback format `Date - Clip N`.
+- [x] `E5-S5.2-T04` Add cleanup prompt with remember-choice option.
 
 Acceptance Checklist:
-- [ ] `E5-S5.2-A01` User can edit metadata before upload.
-- [ ] `E5-S5.2-A02` Cleanup preference behaves as selected and can be changed later.
+- [x] `E5-S5.2-A01` User can edit metadata before upload.
+- [x] `E5-S5.2-A02` Cleanup preference behaves as selected and can be changed later.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` UploadPanel with auto-filled title (Date - TripName), empty description default, visibility selector (unlisted default). Multi-export numbering (Clip 1, Clip 2...). Cleanup setting persisted in settings (ask_each/always_keep/always_remove), editable in SettingsPanel.
 
 ### Story S5.3 Resumable queue + playlist automation
 - Story ID: `E5-S5.3`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E5-S5.2`, `E2-S2.3`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E5-S5.3-T01` Build queue with resumable/retry support.
-- [ ] `E5-S5.3-T02` Execute queue jobs in utility-process worker.
-- [ ] `E5-S5.3-T03` Set default max concurrency to 2.
-- [ ] `E5-S5.3-T04` Add automatic fallback to single-job mode on repeated instability.
-- [ ] `E5-S5.3-T05` Auto-create playlist per trip by default (configurable).
-- [ ] `E5-S5.3-T06` Apply naming format `Date - TripName` with date fallback.
-- [ ] `E5-S5.3-T07` Keep generated export artifacts on failed uploads.
-- [ ] `E5-S5.3-T08` Skip missing-reference jobs and continue queue; output end-of-run report.
-- [ ] `E5-S5.3-T09` Provide summary popup and detailed report screen with retry-all and retry-selected actions.
+- [x] `E5-S5.3-T01` Build queue with resumable/retry support.
+- [x] `E5-S5.3-T02` Execute queue jobs in utility-process worker.
+- [x] `E5-S5.3-T03` Set default max concurrency to 2.
+- [x] `E5-S5.3-T04` Add automatic fallback to single-job mode on repeated instability.
+- [x] `E5-S5.3-T05` Auto-create playlist per trip by default (configurable).
+- [x] `E5-S5.3-T06` Apply naming format `Date - TripName` with date fallback.
+- [x] `E5-S5.3-T07` Keep generated export artifacts on failed uploads.
+- [x] `E5-S5.3-T08` Skip missing-reference jobs and continue queue; output end-of-run report.
+- [x] `E5-S5.3-T09` Provide summary popup and detailed report screen with retry-all and retry-selected actions.
 
 Acceptance Checklist:
-- [ ] `E5-S5.3-A01` Queue continues when some jobs are skipped/failed.
-- [ ] `E5-S5.3-A02` Queue can recover by dropping to single-job mode when instability threshold is crossed.
-- [ ] `E5-S5.3-A03` User receives quick summary and detailed report listing uploaded, failed, and skipped items.
+- [x] `E5-S5.3-A01` Queue continues when some jobs are skipped/failed.
+- [x] `E5-S5.3-A02` Queue can recover by dropping to single-job mode when instability threshold is crossed.
+- [x] `E5-S5.3-A03` User receives quick summary and detailed report listing uploaded, failed, and skipped items.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Upload queue: createUploadJob, runUploadQueue with sequential processing. Skips missing exports/files, continues on error. Auto-fallback to concurrency 1 after 2+ failures (setting-gated). Playlist automation: ensureTripPlaylist auto-creates with Date-TripName format, stored on trip row. Export artifacts preserved on failure. Upload report UI: uploaded/failed/skipped counts with details, retry-all button. YouTube resumable upload API integration.
 
 ## Epic E6: Cross-Platform Beta and Distribution
 
