@@ -1,0 +1,142 @@
+// Asset inspector component for the Inspector panel
+// E2-S2.1/S2.2/S2.3: Shows asset details, metadata, and status
+
+import './AssetInspector.css'
+
+interface Asset {
+  id: string
+  tripId: string
+  kind: 'raw' | 'highlight'
+  storageMode: string
+  sourcePath: string
+  managedPath: string | null
+  durationMs: number
+  width: number
+  height: number
+  fps: number
+  codec: string
+  audioCodec: string | null
+  bitrate: number
+  fileSize: number
+  status: string
+  capturedAt: string | null
+  importedAt: string
+}
+
+interface AssetInspectorProps {
+  asset: Asset | null
+  onRelink?: (assetId: string) => void
+  onDelete?: (assetId: string) => void
+  onToggleKind?: (assetId: string, newKind: 'raw' | 'highlight') => void
+}
+
+function formatDuration(ms: number): string {
+  if (ms <= 0) return '0:00'
+  const totalSec = Math.floor(ms / 1000)
+  const min = Math.floor(totalSec / 60)
+  const sec = totalSec % 60
+  return `${min}:${sec.toString().padStart(2, '0')}`
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes <= 0) return '-'
+  const units = ['B', 'KB', 'MB', 'GB']
+  let i = 0
+  let size = bytes
+  while (size >= 1024 && i < units.length - 1) {
+    size /= 1024
+    i++
+  }
+  return `${size.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
+}
+
+function formatBitrate(bps: number): string {
+  if (bps <= 0) return '-'
+  const mbps = bps / 1_000_000
+  return `${mbps.toFixed(1)} Mbps`
+}
+
+function InfoRow({ label, value, className = '' }: { label: string; value: string; className?: string }) {
+  return (
+    <div className="inspector-row">
+      <span className="inspector-row-label">{label}</span>
+      <span className={`inspector-row-value ${className}`}>{value}</span>
+    </div>
+  )
+}
+
+export function AssetInspector({ asset, onRelink, onDelete, onToggleKind }: AssetInspectorProps) {
+  if (!asset) {
+    return (
+      <div className="inspector-empty">
+        <p>Select an asset to view details</p>
+      </div>
+    )
+  }
+
+  const isMissing = asset.status === 'missing'
+  const fileName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || ''
+
+  return (
+    <div className="inspector-content">
+      <div className="inspector-section">
+        <h4 className="inspector-section-title">File</h4>
+        <InfoRow label="Name" value={fileName} />
+        <InfoRow
+          label="Status"
+          value={isMissing ? 'Missing' : 'Ready'}
+          className={isMissing ? 'text-error' : 'text-success'}
+        />
+        <InfoRow label="Category" value={asset.kind === 'raw' ? 'Raw' : 'Highlight'} />
+        <InfoRow label="Storage" value={asset.storageMode === 'reference' ? 'Reference' : 'Managed Copy'} />
+      </div>
+
+      <div className="inspector-section">
+        <h4 className="inspector-section-title">Media</h4>
+        <InfoRow label="Duration" value={formatDuration(asset.durationMs)} />
+        <InfoRow label="Resolution" value={asset.width > 0 ? `${asset.width} x ${asset.height}` : '-'} />
+        <InfoRow label="Frame Rate" value={asset.fps > 0 ? `${asset.fps} fps` : '-'} />
+        <InfoRow label="Codec" value={asset.codec} />
+        {asset.audioCodec && <InfoRow label="Audio" value={asset.audioCodec} />}
+        <InfoRow label="Bitrate" value={formatBitrate(asset.bitrate)} />
+        <InfoRow label="File Size" value={formatFileSize(asset.fileSize)} />
+      </div>
+
+      {asset.capturedAt && (
+        <div className="inspector-section">
+          <h4 className="inspector-section-title">Dates</h4>
+          <InfoRow label="Captured" value={asset.capturedAt} />
+          <InfoRow label="Imported" value={asset.importedAt} />
+        </div>
+      )}
+
+      <div className="inspector-section">
+        <h4 className="inspector-section-title">Path</h4>
+        <div className="inspector-path">{asset.sourcePath}</div>
+      </div>
+
+      <div className="inspector-actions">
+        <button
+          className="inspector-action-btn"
+          onClick={() => onToggleKind?.(asset.id, asset.kind === 'raw' ? 'highlight' : 'raw')}
+        >
+          {asset.kind === 'raw' ? 'Mark as Highlight' : 'Mark as Raw'}
+        </button>
+        {isMissing && (
+          <button
+            className="inspector-action-btn inspector-action-btn--accent"
+            onClick={() => onRelink?.(asset.id)}
+          >
+            Relink File
+          </button>
+        )}
+        <button
+          className="inspector-action-btn inspector-action-btn--danger"
+          onClick={() => onDelete?.(asset.id)}
+        >
+          Remove
+        </button>
+      </div>
+    </div>
+  )
+}
