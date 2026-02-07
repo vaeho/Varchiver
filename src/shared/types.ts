@@ -62,6 +62,20 @@ export const IPC_CHANNELS = {
   TRIP_DELETE: 'trip:delete',
   THEME_GET: 'theme:get',
   THEME_SET: 'theme:set',
+  // Import
+  IMPORT_SHOW_DIALOG: 'import:showDialog',
+  IMPORT_FILES: 'import:files',
+  // Assets
+  ASSET_LIST: 'asset:list',
+  ASSET_GET: 'asset:get',
+  ASSET_DELETE: 'asset:delete',
+  ASSET_UPDATE_KIND: 'asset:updateKind',
+  // Thumbnails
+  THUMBNAIL_GENERATE: 'thumbnail:generate',
+  THUMBNAIL_GET_PATH: 'thumbnail:getPath',
+  // Integrity
+  INTEGRITY_CHECK: 'integrity:check',
+  INTEGRITY_RELINK: 'integrity:relink',
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
