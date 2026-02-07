@@ -107,6 +107,31 @@ const api = {
   reorderSequence: (sequenceId: string, clipIds: string[]): Promise<{ success: boolean }> =>
     ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_REORDER, sequenceId, clipIds),
 
+  // Export
+  getExportPresets: (): Promise<unknown> =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_PRESETS),
+  checkH265: (): Promise<boolean> =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_CHECK_H265),
+  runExport: (
+    tripId: string,
+    options: {
+      sourceType: string
+      sourceId: string
+      presetId: string
+      advancedSettings?: unknown
+    }
+  ): Promise<{
+    success: boolean
+    outputPath?: string
+    error?: string
+    h265Fallback?: boolean
+    exportId?: string
+  }> => ipcRenderer.invoke(IPC_CHANNELS.EXPORT_RUN, tripId, options),
+  listExports: (tripId: string): Promise<unknown[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_LIST, tripId),
+  deleteExport: (id: string): Promise<{ success: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_DELETE, id),
+
   // Thumbnails
   generateThumbnail: (
     assetId: string

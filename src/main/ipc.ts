@@ -7,6 +7,7 @@
 // E2-S2.3: Integrity handlers
 // E3-S3.1: Clip editing handlers
 // E3-S3.2: Sequence handlers
+// E4-S4.1: Export handlers
 
 import { ipcMain, app, BrowserWindow } from 'electron'
 import { IPC_CHANNELS, type AppInfo } from '../shared/types'
@@ -51,6 +52,14 @@ import {
   removeSequenceItem,
   reorderSequenceItems,
 } from './db/sequences'
+import {
+  createExport,
+  listExportsByTrip,
+  deleteExport,
+  updateExportStatus,
+} from './db/exports'
+import { runExport, type ExportOptions } from './export/service'
+import { PRESETS, isH265Available } from './export/presets'
 import { showImportDialog, importFiles } from './import/service'
 import { checkTripIntegrity, relinkAssetFile } from './import/integrity'
 import { join, extname } from 'path'
@@ -284,6 +293,57 @@ export function registerIpcHandlers(): void {
       return { success: true }
     }
   )
+
+  // Export
+  ipcMain.handle(IPC_CHANNELS.EXPORT_PRESETS, () => {
+    return PRESETS
+  })
+
+  ipcMain.handle(IPC_CHANNELS.EXPORT_CHECK_H265, async () => {
+    return isH265Available()
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.EXPORT_RUN,
+    async (
+      _event,
+      tripId: string,
+      options: ExportOptions
+    ) => {
+      // Create export record
+      const exportRecord = createExport({
+        tripId,
+        sourceType: options.sourceType,
+        sourceId: options.sourceId,
+        presetId: options.presetId,
+      })
+
+      updateExportStatus(exportRecord.id, 'running')
+
+      try {
+        const result = await runExport(options)
+        if (result.success && result.outputPath) {
+          updateExportStatus(exportRecord.id, 'success', result.outputPath)
+        } else {
+          updateExportStatus(exportRecord.id, 'failed', undefined, result.error)
+        }
+        return { ...result, exportId: exportRecord.id }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Export failed'
+        updateExportStatus(exportRecord.id, 'failed', undefined, msg)
+        return { success: false, error: msg, exportId: exportRecord.id }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.EXPORT_LIST, (_event, tripId: string) => {
+    return listExportsByTrip(tripId)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.EXPORT_DELETE, (_event, id: string) => {
+    deleteExport(id)
+    return { success: true }
+  })
 
   // Proxy generation (lazy, on first preview)
   ipcMain.handle(IPC_CHANNELS.PROXY_GENERATE, async (_event, assetId: string) => {

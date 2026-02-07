@@ -1,0 +1,332 @@
+// Export service - builds and runs FFmpeg export commands
+// E4-S4.1: Export pipeline with presets
+// E4-S4.2: Advanced edit modules (crop, zoom, mute)
+
+import { execFile } from 'child_process'
+import { promisify } from 'util'
+import { existsSync, writeFileSync, unlinkSync } from 'fs'
+import { join, basename } from 'path'
+import { getFfmpegPath } from '../ffmpeg/wrapper'
+import { getExportsPath } from '../paths'
+import { getAsset } from '../db/assets'
+import { getClip, type ClipRow } from '../db/clips'
+import { getSequenceItems } from '../db/sequences'
+import { PRESETS, isH265Available, type AdvancedExportSettings } from './presets'
+import { randomUUID } from 'crypto'
+
+const execFileAsync = promisify(execFile)
+
+export interface ExportOptions {
+  sourceType: 'clip' | 'asset' | 'sequence'
+  sourceId: string
+  presetId: 'high' | 'balanced' | 'smaller' | 'advanced_custom'
+  advancedSettings?: AdvancedExportSettings
+}
+
+export interface ExportResult {
+  success: boolean
+  outputPath?: string
+  error?: string
+  h265Fallback?: boolean
+}
+
+/**
+ * Build FFmpeg filter string for a clip's edit operations.
+ */
+function buildFilters(clip: ClipRow, sourceWidth: number, sourceHeight: number): string[] {
+  const filters: string[] = []
+
+  // Crop
+  if (clip.cropRegion) {
+    try {
+      const crop = JSON.parse(clip.cropRegion)
+      if (crop.x != null && crop.y != null && crop.width && crop.height) {
+        filters.push(`crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}`)
+      }
+    } catch { /* ignore invalid JSON */ }
+  }
+
+  // Zoom
+  if (clip.zoomPreset && clip.zoomPreset !== 'none') {
+    let scale = 1.0
+    if (clip.zoomPreset === '1.5x') scale = 1.5
+    else if (clip.zoomPreset === '2x') scale = 2.0
+
+    if (scale > 1.0) {
+      const w = Math.round(sourceWidth * scale)
+      const h = Math.round(sourceHeight * scale)
+      filters.push(`scale=${w}:${h}`)
+    }
+  }
+
+  return filters
+}
+
+/**
+ * Resolve the effective video codec, falling back H.265 → H.264 if needed.
+ */
+async function resolveCodec(requestedCodec: 'h265' | 'h264'): Promise<{
+  codec: string
+  codecName: string
+  fallback: boolean
+}> {
+  if (requestedCodec === 'h264') {
+    return { codec: 'libx264', codecName: 'h264', fallback: false }
+  }
+
+  const h265ok = await isH265Available()
+  if (h265ok) {
+    return { codec: 'libx265', codecName: 'h265', fallback: false }
+  }
+
+  return { codec: 'libx264', codecName: 'h264', fallback: true }
+}
+
+/**
+ * Build resolution filter based on target setting.
+ */
+function buildResolutionFilter(
+  target: string,
+  sourceWidth: number,
+  sourceHeight: number
+): string | null {
+  if (target === 'source' || !target) return null
+
+  if (target === '1080p') {
+    // Only downscale 4K → 1080p, don't upscale
+    if (sourceHeight > 1080) return 'scale=-2:1080'
+    return null
+  }
+
+  if (target === '720p') {
+    if (sourceHeight > 720) return 'scale=-2:720'
+    return null
+  }
+
+  // Custom WxH
+  const match = target.match(/^(\d+)x(\d+)$/)
+  if (match) {
+    return `scale=${match[1]}:${match[2]}`
+  }
+
+  return null
+}
+
+/**
+ * Export a single clip to a file.
+ */
+async function exportClip(
+  clip: ClipRow,
+  options: ExportOptions
+): Promise<ExportResult> {
+  const asset = getAsset(clip.assetId)
+  if (!asset) return { success: false, error: 'Asset not found' }
+
+  const effectivePath =
+    asset.storageMode === 'managed_copy' && asset.managedPath
+      ? asset.managedPath
+      : asset.sourcePath
+
+  if (!existsSync(effectivePath)) {
+    return { success: false, error: 'Source file missing' }
+  }
+
+  const preset = options.presetId !== 'advanced_custom'
+    ? PRESETS[options.presetId]
+    : null
+  const settings = options.advancedSettings
+
+  const targetRes = settings?.resolution ?? preset?.targetResolution ?? 'source'
+  const bitrate = settings?.bitrate ?? preset?.bitrate ?? 24_000
+  const requestedCodec = settings?.codec ?? preset?.codec ?? 'h264'
+  const fpsMode = settings?.fpsMode ?? preset?.fpsMode ?? 'preserve'
+
+  const { codec, fallback } = await resolveCodec(requestedCodec)
+
+  // Build args
+  const ffmpeg = getFfmpegPath()
+  const outputDir = getExportsPath()
+  const outputName = `${basename(effectivePath, '.mp4')}_${clip.id.slice(0, 8)}.mp4`
+  const outputPath = join(outputDir, outputName)
+
+  const args: string[] = []
+
+  // Input seeking (fast seek)
+  args.push('-ss', String(clip.startMs / 1000))
+  args.push('-i', effectivePath)
+  args.push('-to', String((clip.endMs - clip.startMs) / 1000))
+
+  // Video filters
+  const filters: string[] = []
+
+  // Edit filters (crop, zoom)
+  const editFilters = buildFilters(clip, asset.width, asset.height)
+  filters.push(...editFilters)
+
+  // Resolution filter
+  const resFilter = buildResolutionFilter(targetRes, asset.width, asset.height)
+  if (resFilter) filters.push(resFilter)
+
+  // FPS cap
+  if (fpsMode === 'cap60' && asset.fps > 60) {
+    filters.push('fps=60')
+  } else if (fpsMode === 'cap30' && asset.fps > 30) {
+    filters.push('fps=30')
+  }
+
+  if (filters.length > 0) {
+    args.push('-vf', filters.join(','))
+  }
+
+  // Video codec & bitrate
+  args.push('-c:v', codec)
+  args.push('-b:v', `${bitrate}k`)
+
+  // Audio
+  if (clip.audioMode === 'mute') {
+    args.push('-an')
+  } else {
+    args.push('-c:a', 'aac', '-b:a', '192k')
+  }
+
+  // MP4 optimizations
+  args.push('-movflags', '+faststart')
+  args.push('-y', outputPath)
+
+  try {
+    await execFileAsync(ffmpeg, args, { timeout: 600_000 })
+    return { success: true, outputPath, h265Fallback: fallback }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Export failed',
+      h265Fallback: fallback,
+    }
+  }
+}
+
+/**
+ * Export an asset directly (full duration, no edits).
+ */
+async function exportAsset(
+  assetId: string,
+  options: ExportOptions
+): Promise<ExportResult> {
+  const asset = getAsset(assetId)
+  if (!asset) return { success: false, error: 'Asset not found' }
+
+  // Create a virtual full-duration clip
+  const virtualClip: ClipRow = {
+    id: 'virtual',
+    assetId,
+    startMs: 0,
+    endMs: asset.durationMs,
+    playbackSpeed: 1.0,
+    audioMode: 'inherit',
+    audioMuteRanges: null,
+    cropRegion: null,
+    zoomPreset: null,
+    createdAt: new Date().toISOString(),
+  }
+
+  return exportClip(virtualClip, options)
+}
+
+/**
+ * Export a sequence (merge multiple clips into one file).
+ */
+async function exportSequence(
+  sequenceId: string,
+  options: ExportOptions
+): Promise<ExportResult> {
+  const items = getSequenceItems(sequenceId)
+  if (items.length === 0) {
+    return { success: false, error: 'Sequence is empty' }
+  }
+
+  const outputDir = getExportsPath()
+  const tempDir = outputDir
+  const concatListPath = join(tempDir, `concat_${randomUUID().slice(0, 8)}.txt`)
+
+  // Export each clip to temp files, then concat
+  const tempFiles: string[] = []
+  let hadFallback = false
+
+  try {
+    for (const item of items) {
+      const clip = getClip(item.clipId)
+      if (!clip) continue
+
+      const result = await exportClip(clip, {
+        ...options,
+        sourceType: 'clip',
+        sourceId: clip.id,
+      })
+
+      if (!result.success || !result.outputPath) {
+        return { success: false, error: `Failed to export clip: ${result.error}` }
+      }
+
+      tempFiles.push(result.outputPath)
+      if (result.h265Fallback) hadFallback = true
+    }
+
+    if (tempFiles.length === 0) {
+      return { success: false, error: 'No clips exported' }
+    }
+
+    if (tempFiles.length === 1) {
+      return { success: true, outputPath: tempFiles[0], h265Fallback: hadFallback }
+    }
+
+    // Build concat file
+    const concatContent = tempFiles.map((f) => `file '${f}'`).join('\n')
+    writeFileSync(concatListPath, concatContent)
+
+    const outputName = `sequence_${sequenceId.slice(0, 8)}_${Date.now()}.mp4`
+    const outputPath = join(outputDir, outputName)
+    const ffmpeg = getFfmpegPath()
+
+    await execFileAsync(
+      ffmpeg,
+      [
+        '-f', 'concat',
+        '-safe', '0',
+        '-i', concatListPath,
+        '-c', 'copy',
+        '-movflags', '+faststart',
+        '-y',
+        outputPath,
+      ],
+      { timeout: 600_000 }
+    )
+
+    // Clean up temp clip files (keep final merged output)
+    for (const f of tempFiles) {
+      try { unlinkSync(f) } catch { /* ignore */ }
+    }
+
+    return { success: true, outputPath, h265Fallback: hadFallback }
+  } finally {
+    try { unlinkSync(concatListPath) } catch { /* ignore */ }
+  }
+}
+
+/**
+ * Main export entry point.
+ */
+export async function runExport(options: ExportOptions): Promise<ExportResult> {
+  switch (options.sourceType) {
+    case 'clip': {
+      const clip = getClip(options.sourceId)
+      if (!clip) return { success: false, error: 'Clip not found' }
+      return exportClip(clip, options)
+    }
+    case 'asset':
+      return exportAsset(options.sourceId, options)
+    case 'sequence':
+      return exportSequence(options.sourceId, options)
+    default:
+      return { success: false, error: 'Invalid source type' }
+  }
+}

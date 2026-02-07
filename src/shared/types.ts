@@ -90,6 +90,12 @@ export const IPC_CHANNELS = {
   SEQUENCE_ADD_CLIP: 'sequence:addClip',
   SEQUENCE_REMOVE_ITEM: 'sequence:removeItem',
   SEQUENCE_REORDER: 'sequence:reorder',
+  // Export
+  EXPORT_RUN: 'export:run',
+  EXPORT_LIST: 'export:list',
+  EXPORT_DELETE: 'export:delete',
+  EXPORT_PRESETS: 'export:presets',
+  EXPORT_CHECK_H265: 'export:checkH265',
   // Proxy
   PROXY_GENERATE: 'proxy:generate',
   PROXY_GET_PATH: 'proxy:getPath',
