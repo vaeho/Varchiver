@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { Shell } from './components/Shell'
 import { TripList } from './components/TripList'
+import { SettingsPanel } from './components/SettingsPanel'
 import type { AppInfo, WorkerHealthResponse } from '../../shared/types'
 
 interface Trip {
@@ -107,6 +108,7 @@ function InspectorContent({ selectedTrip }: { selectedTrip: Trip | null }) {
 
 export function App(): React.ReactElement {
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
 
   return (
     <ThemeProvider defaultMode="dark">
@@ -119,7 +121,9 @@ export function App(): React.ReactElement {
         }
         canvas={<CanvasContent selectedTrip={selectedTrip} />}
         inspector={<InspectorContent selectedTrip={selectedTrip} />}
+        onOpenSettings={() => setShowSettings(true)}
       />
+      <SettingsPanel visible={showSettings} onClose={() => setShowSettings(false)} />
     </ThemeProvider>
   )
 }

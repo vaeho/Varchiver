@@ -74,9 +74,10 @@ interface ShellProps {
   library: ReactNode
   canvas: ReactNode
   inspector: ReactNode
+  onOpenSettings?: () => void
 }
 
-export function Shell({ library, canvas, inspector }: ShellProps) {
+export function Shell({ library, canvas, inspector, onOpenSettings }: ShellProps) {
   const [libraryWidth, setLibraryWidth] = useState(260)
   const [inspectorWidth, setInspectorWidth] = useState(280)
   const { mode, toggleMode } = useTheme()
@@ -94,6 +95,13 @@ export function Shell({ library, canvas, inspector }: ShellProps) {
       <div className="shell-titlebar">
         <div className="shell-titlebar-drag" />
         <div className="shell-titlebar-actions">
+          <button
+            className="shell-theme-toggle"
+            onClick={onOpenSettings}
+            title="Settings"
+          >
+            {'\u2699'}
+          </button>
           <button
             className="shell-theme-toggle"
             onClick={toggleMode}
