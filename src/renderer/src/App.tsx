@@ -7,6 +7,7 @@ import { AssetGrid } from './components/AssetGrid'
 import { AssetInspector } from './components/AssetInspector'
 import { ClipEditor } from './components/ClipEditor'
 import { SequencePanel } from './components/SequencePanel'
+import { ExportPanel } from './components/ExportPanel'
 
 interface Trip {
   id: string
@@ -45,6 +46,13 @@ interface Clip {
   audioMode: string
 }
 
+interface Sequence {
+  id: string
+  tripId: string
+  name: string
+  createdAt: string
+}
+
 function CanvasPlaceholder() {
   return (
     <div
@@ -70,12 +78,14 @@ export function App(): React.ReactElement {
   const [gridRefreshKey, setGridRefreshKey] = useState(0)
   const [clipsRefreshKey, setClipsRefreshKey] = useState(0)
   const [allClips, setAllClips] = useState<Clip[]>([])
+  const [allSequences, setAllSequences] = useState<Sequence[]>([])
 
   const handleSelectTrip = (trip: Trip | null) => {
     setSelectedTrip(trip)
     setSelectedAsset(null)
     setEditingAsset(null)
     setAllClips([])
+    setAllSequences([])
   }
 
   const handleSelectAsset = (asset: unknown) => {
@@ -96,11 +106,10 @@ export function App(): React.ReactElement {
 
   const handleClipsChanged = () => {
     setClipsRefreshKey((k) => k + 1)
-    // Reload all clips for the current trip's assets
-    loadAllClips()
+    loadAllClipsAndSequences()
   }
 
-  const loadAllClips = async () => {
+  const loadAllClipsAndSequences = async () => {
     if (!selectedTrip) return
     // Get all assets for the trip, then get clips for each
     const assets = (await window.electron.listAssets(selectedTrip.id)) as SelectedAsset[]
@@ -110,6 +119,10 @@ export function App(): React.ReactElement {
       all.push(...clips)
     }
     setAllClips(all)
+
+    // Load sequences
+    const seqs = (await window.electron.listSequences(selectedTrip.id)) as Sequence[]
+    setAllSequences(seqs)
   }
 
   const handleDeleteAsset = async (assetId: string) => {
@@ -166,11 +179,19 @@ export function App(): React.ReactElement {
   const inspectorContent = (() => {
     if (editingAsset && selectedTrip) {
       return (
-        <SequencePanel
-          tripId={selectedTrip.id}
-          clips={allClips}
-          refreshKey={clipsRefreshKey}
-        />
+        <div style={{ height: '100%', overflowY: 'auto' }}>
+          <SequencePanel
+            tripId={selectedTrip.id}
+            clips={allClips}
+            refreshKey={clipsRefreshKey}
+          />
+          <ExportPanel
+            tripId={selectedTrip.id}
+            clips={allClips}
+            sequences={allSequences}
+            selectedAssetId={editingAsset.id}
+          />
+        </div>
       )
     }
 

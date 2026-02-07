@@ -150,6 +150,12 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
   const [trimEnd, setTrimEnd] = useState(asset.durationMs)
   const [playheadMs, setPlayheadMs] = useState(0)
   const [audioMode, setAudioMode] = useState<'inherit' | 'mute'>('inherit')
+  const [zoomPreset, setZoomPreset] = useState<string>('none')
+  const [cropEnabled, setCropEnabled] = useState(false)
+  const [cropX, setCropX] = useState(0)
+  const [cropY, setCropY] = useState(0)
+  const [cropW, setCropW] = useState(0)
+  const [cropH, setCropH] = useState(0)
   const [videoSrc, setVideoSrc] = useState<string | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -197,9 +203,15 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
     setPlayheadMs(0)
     setSelectedClipId(null)
     setAudioMode('inherit')
-  }, [asset.id, asset.durationMs])
+    setZoomPreset('none')
+    setCropEnabled(false)
+    setCropX(0)
+    setCropY(0)
+    setCropW(asset.width)
+    setCropH(asset.height)
+  }, [asset.id, asset.durationMs, asset.width, asset.height])
 
-  // When selecting a clip, load its trim range
+  // When selecting a clip, load its trim range and edit params
   useEffect(() => {
     if (selectedClipId) {
       const clip = clips.find((c) => c.id === selectedClipId)
@@ -207,9 +219,24 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
         setTrimStart(clip.startMs)
         setTrimEnd(clip.endMs)
         setAudioMode(clip.audioMode === 'mute' ? 'mute' : 'inherit')
+        setZoomPreset(clip.zoomPreset || 'none')
+        if (clip.cropRegion) {
+          try {
+            const crop = JSON.parse(clip.cropRegion)
+            setCropEnabled(true)
+            setCropX(crop.x ?? 0)
+            setCropY(crop.y ?? 0)
+            setCropW(crop.width ?? asset.width)
+            setCropH(crop.height ?? asset.height)
+          } catch {
+            setCropEnabled(false)
+          }
+        } else {
+          setCropEnabled(false)
+        }
       }
     }
-  }, [selectedClipId, clips])
+  }, [selectedClipId, clips, asset.width, asset.height])
 
   const handleSeek = (ms: number) => {
     setPlayheadMs(ms)
@@ -218,13 +245,22 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
     }
   }
 
-  const handleCreateClip = async () => {
-    await window.electron.createClip({
+  const buildClipParams = () => {
+    const params: Record<string, unknown> = {
       assetId: asset.id,
       startMs: trimStart,
       endMs: trimEnd,
       audioMode,
-    })
+      zoomPreset: zoomPreset !== 'none' ? zoomPreset : null,
+      cropRegion: cropEnabled
+        ? JSON.stringify({ x: cropX, y: cropY, width: cropW, height: cropH })
+        : null,
+    }
+    return params
+  }
+
+  const handleCreateClip = async () => {
+    await window.electron.createClip(buildClipParams() as never)
     loadClips()
     onClipsChanged?.()
   }
@@ -254,6 +290,10 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
       startMs: trimStart,
       endMs: trimEnd,
       audioMode,
+      zoomPreset: zoomPreset !== 'none' ? zoomPreset : null,
+      cropRegion: cropEnabled
+        ? JSON.stringify({ x: cropX, y: cropY, width: cropW, height: cropH })
+        : null,
     })
     loadClips()
     onClipsChanged?.()
@@ -348,6 +388,89 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
           <option value="mute">Mute</option>
         </select>
       </div>
+
+      <div className="clip-audio-toggle">
+        <span className="clip-audio-label">Zoom:</span>
+        <select
+          className="clip-audio-select"
+          value={zoomPreset}
+          onChange={(e) => setZoomPreset(e.target.value)}
+        >
+          <option value="none">None</option>
+          <option value="1.5x">1.5x</option>
+          <option value="2x">2x</option>
+        </select>
+      </div>
+
+      <div className="clip-audio-toggle">
+        <span className="clip-audio-label">Crop:</span>
+        <select
+          className="clip-audio-select"
+          value={cropEnabled ? 'on' : 'off'}
+          onChange={(e) => {
+            const on = e.target.value === 'on'
+            setCropEnabled(on)
+            if (on) {
+              setCropW(asset.width)
+              setCropH(asset.height)
+              setCropX(0)
+              setCropY(0)
+            }
+          }}
+        >
+          <option value="off">Off</option>
+          <option value="on">Custom</option>
+        </select>
+      </div>
+
+      {cropEnabled && (
+        <div className="clip-editor-time-inputs" style={{ flexWrap: 'wrap' }}>
+          <div className="clip-time-field">
+            <label>X</label>
+            <input
+              type="number"
+              value={cropX}
+              onChange={(e) => setCropX(Number(e.target.value))}
+              min={0}
+              max={asset.width}
+              style={{ width: 60 }}
+            />
+          </div>
+          <div className="clip-time-field">
+            <label>Y</label>
+            <input
+              type="number"
+              value={cropY}
+              onChange={(e) => setCropY(Number(e.target.value))}
+              min={0}
+              max={asset.height}
+              style={{ width: 60 }}
+            />
+          </div>
+          <div className="clip-time-field">
+            <label>W</label>
+            <input
+              type="number"
+              value={cropW}
+              onChange={(e) => setCropW(Number(e.target.value))}
+              min={1}
+              max={asset.width}
+              style={{ width: 60 }}
+            />
+          </div>
+          <div className="clip-time-field">
+            <label>H</label>
+            <input
+              type="number"
+              value={cropH}
+              onChange={(e) => setCropH(Number(e.target.value))}
+              min={1}
+              max={asset.height}
+              style={{ width: 60 }}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="clip-editor-controls">
         {selectedClipId ? (
