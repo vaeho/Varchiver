@@ -8,6 +8,7 @@ import { AssetInspector } from './components/AssetInspector'
 import { ClipEditor } from './components/ClipEditor'
 import { SequencePanel } from './components/SequencePanel'
 import { ExportPanel } from './components/ExportPanel'
+import { UploadPanel } from './components/UploadPanel'
 
 interface Trip {
   id: string
@@ -53,6 +54,14 @@ interface Sequence {
   createdAt: string
 }
 
+interface ExportRecord {
+  id: string
+  sourceType: string
+  sourceId: string
+  status: string
+  outputPath: string | null
+}
+
 function CanvasPlaceholder() {
   return (
     <div
@@ -79,6 +88,7 @@ export function App(): React.ReactElement {
   const [clipsRefreshKey, setClipsRefreshKey] = useState(0)
   const [allClips, setAllClips] = useState<Clip[]>([])
   const [allSequences, setAllSequences] = useState<Sequence[]>([])
+  const [allExports, setAllExports] = useState<ExportRecord[]>([])
 
   const handleSelectTrip = (trip: Trip | null) => {
     setSelectedTrip(trip)
@@ -123,6 +133,10 @@ export function App(): React.ReactElement {
     // Load sequences
     const seqs = (await window.electron.listSequences(selectedTrip.id)) as Sequence[]
     setAllSequences(seqs)
+
+    // Load exports
+    const exps = (await window.electron.listExports(selectedTrip.id)) as ExportRecord[]
+    setAllExports(exps)
   }
 
   const handleDeleteAsset = async (assetId: string) => {
@@ -190,6 +204,12 @@ export function App(): React.ReactElement {
             clips={allClips}
             sequences={allSequences}
             selectedAssetId={editingAsset.id}
+          />
+          <UploadPanel
+            tripId={selectedTrip.id}
+            tripName={selectedTrip.name}
+            tripDate={selectedTrip.date}
+            exports={allExports}
           />
         </div>
       )

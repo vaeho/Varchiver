@@ -59,6 +59,8 @@ interface SettingsPanelProps {
 export function SettingsPanel({ visible, onClose }: SettingsPanelProps) {
   const [settings, setSettings] = useState<Settings | null>(null)
   const { mode, setMode } = useTheme()
+  const [ytStatus, setYtStatus] = useState<{ connected: boolean; email?: string }>({ connected: false })
+  const [ytConnecting, setYtConnecting] = useState(false)
 
   const loadSettings = useCallback(async () => {
     const result = (await window.electron.getSettings()) as Settings
@@ -66,7 +68,10 @@ export function SettingsPanel({ visible, onClose }: SettingsPanelProps) {
   }, [])
 
   useEffect(() => {
-    if (visible) loadSettings()
+    if (visible) {
+      loadSettings()
+      window.electron.ytStatus().then(setYtStatus)
+    }
   }, [visible, loadSettings])
 
   const updateSetting = async (key: string, value: unknown) => {
@@ -232,6 +237,46 @@ export function SettingsPanel({ visible, onClose }: SettingsPanelProps) {
                 <option value="notify_only">Notify only</option>
                 <option value="background_download_prompt">Download + prompt</option>
               </select>
+            </SettingsRow>
+          </SettingsSection>
+
+          <SettingsSection title="YouTube">
+            <SettingsRow
+              label="Account"
+              description={ytStatus.connected ? `Connected as ${ytStatus.email || 'YouTube user'}` : 'Not connected'}
+            >
+              {ytStatus.connected ? (
+                <button
+                  className="settings-select"
+                  style={{ cursor: 'pointer', background: 'var(--color-bg-hover)', border: '1px solid var(--color-border-subtle)', borderRadius: 4, padding: '4px 10px', font: 'inherit', fontSize: 12, color: 'var(--color-status-error)' }}
+                  onClick={async () => {
+                    await window.electron.ytDisconnect()
+                    setYtStatus({ connected: false })
+                  }}
+                >
+                  Disconnect
+                </button>
+              ) : (
+                <button
+                  className="settings-select"
+                  style={{ cursor: 'pointer', background: 'var(--color-accent-default)', border: 'none', borderRadius: 4, padding: '4px 10px', font: 'inherit', fontSize: 12, color: '#fff' }}
+                  disabled={ytConnecting}
+                  onClick={async () => {
+                    setYtConnecting(true)
+                    try {
+                      const res = await window.electron.ytConnect()
+                      if (res.success) {
+                        const status = await window.electron.ytStatus()
+                        setYtStatus(status)
+                      }
+                    } finally {
+                      setYtConnecting(false)
+                    }
+                  }}
+                >
+                  {ytConnecting ? 'Connecting...' : 'Connect'}
+                </button>
+              )}
             </SettingsRow>
           </SettingsSection>
         </div>
