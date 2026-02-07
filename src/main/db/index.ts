@@ -67,6 +67,35 @@ function ensureDefaultSettings(): void {
   }
 }
 
+/**
+ * Recover stale jobs after app restart.
+ * Any exports/upload jobs left in 'running' state are marked 'failed'
+ * so they can be retried by the user.
+ */
+export function recoverStaleJobs(): void {
+  const db = getDatabase()
+
+  // Reset stale exports stuck in 'running'
+  const staleExports = db
+    .update(schema.exports_)
+    .set({ status: 'failed', errorMessage: 'Interrupted by app restart' })
+    .where(sql`${schema.exports_.status} = 'running'`)
+    .run()
+  if (staleExports.changes > 0) {
+    console.log(`[DB] Recovered ${staleExports.changes} stale export(s)`)
+  }
+
+  // Reset stale upload jobs stuck in 'running'
+  const staleUploads = db
+    .update(schema.uploadJobs)
+    .set({ status: 'failed', errorMessage: 'Interrupted by app restart' })
+    .where(sql`${schema.uploadJobs.status} = 'running'`)
+    .run()
+  if (staleUploads.changes > 0) {
+    console.log(`[DB] Recovered ${staleUploads.changes} stale upload job(s)`)
+  }
+}
+
 export function closeDatabase(): void {
   if (_sqlite) {
     _sqlite.close()

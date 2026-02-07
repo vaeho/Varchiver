@@ -10,6 +10,7 @@ import { uploadVideo, createPlaylist, addVideoToPlaylist } from './api'
 import { isConnected } from './oauth'
 import { randomUUID } from 'crypto'
 import { existsSync } from 'fs'
+import { formatYouTubeError } from '../errors'
 
 export type UploadJobRow = typeof uploadJobs.$inferSelect
 
@@ -178,7 +179,7 @@ export async function runUploadQueue(
 
       onProgress?.(job.id, 'done')
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Upload failed'
+      const errorMsg = formatYouTubeError(err instanceof Error ? err.message : 'Upload failed')
       const retryCount = (job.retryCount || 0) + 1
 
       updateJobStatus(job.id, 'failed', {

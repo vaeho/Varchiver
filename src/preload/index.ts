@@ -161,6 +161,17 @@ const api = {
   deleteExport: (id: string): Promise<{ success: boolean }> =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_DELETE, id),
 
+  // Export cleanup
+  cleanupExport: (
+    exportId: string
+  ): Promise<{ success: boolean; error?: string }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_CLEANUP, exportId),
+  cleanupTripExports: (
+    tripId: string,
+    exportIds: string[]
+  ): Promise<{ cleaned: number; errors: string[] }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_CLEANUP_TRIP, tripId, exportIds),
+
   // Thumbnails
   generateThumbnail: (
     assetId: string

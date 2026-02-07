@@ -74,6 +74,7 @@ import {
   runUploadQueue,
   ensureTripPlaylist,
 } from './youtube/queue'
+import { cleanupExportFile, cleanupTripExports } from './export/cleanup'
 import { showImportDialog, importFiles } from './import/service'
 import { checkTripIntegrity, relinkAssetFile } from './import/integrity'
 import { join, extname } from 'path'
@@ -414,6 +415,18 @@ export function registerIpcHandlers(): void {
     deleteExport(id)
     return { success: true }
   })
+
+  // Export cleanup
+  ipcMain.handle(IPC_CHANNELS.EXPORT_CLEANUP, (_event, exportId: string) => {
+    return cleanupExportFile(exportId)
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.EXPORT_CLEANUP_TRIP,
+    (_event, tripId: string, exportIds: string[]) => {
+      return cleanupTripExports(tripId, exportIds)
+    }
+  )
 
   // Proxy generation (lazy, on first preview)
   ipcMain.handle(IPC_CHANNELS.PROXY_GENERATE, async (_event, assetId: string) => {

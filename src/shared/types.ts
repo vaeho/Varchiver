@@ -105,6 +105,9 @@ export const IPC_CHANNELS = {
   EXPORT_DELETE: 'export:delete',
   EXPORT_PRESETS: 'export:presets',
   EXPORT_CHECK_H265: 'export:checkH265',
+  // Export cleanup
+  EXPORT_CLEANUP: 'export:cleanup',
+  EXPORT_CLEANUP_TRIP: 'export:cleanupTrip',
   // Proxy
   PROXY_GENERATE: 'proxy:generate',
   PROXY_GET_PATH: 'proxy:getPath',

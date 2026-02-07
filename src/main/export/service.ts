@@ -13,6 +13,7 @@ import { getClip, type ClipRow } from '../db/clips'
 import { getSequenceItems } from '../db/sequences'
 import { PRESETS, isH265Available, type AdvancedExportSettings } from './presets'
 import { randomUUID } from 'crypto'
+import { formatFFmpegError } from '../errors'
 
 const execFileAsync = promisify(execFile)
 
@@ -199,7 +200,7 @@ async function exportClip(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'Export failed',
+      error: formatFFmpegError(err instanceof Error ? err.message : 'Export failed'),
       h265Fallback: fallback,
     }
   }

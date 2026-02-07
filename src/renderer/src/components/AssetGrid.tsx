@@ -113,6 +113,7 @@ function AssetCard({
 export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId, refreshKey }: AssetGridProps) {
   const [assets, setAssets] = useState<Asset[]>([])
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({})
+  const [loading, setLoading] = useState(true)
   const [importing, setImporting] = useState(false)
   const [importResult, setImportResult] = useState<{
     imported: number
@@ -123,20 +124,25 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId,
 
   const loadAssets = useCallback(async () => {
     if (!tripId) return
-    const result = (await window.electron.listAssets(tripId)) as Asset[]
-    setAssets(result)
+    setLoading(true)
+    try {
+      const result = (await window.electron.listAssets(tripId)) as Asset[]
+      setAssets(result)
 
-    // Generate thumbnails for any assets that don't have them
-    for (const asset of result) {
-      if (!asset.thumbnailPath && asset.status !== 'missing') {
-        window.electron.generateThumbnail(asset.id).then((res) => {
-          if (res.success && res.path) {
-            setThumbnails((prev) => ({ ...prev, [asset.id]: res.path! }))
-          }
-        })
-      } else if (asset.thumbnailPath) {
-        setThumbnails((prev) => ({ ...prev, [asset.id]: asset.thumbnailPath! }))
+      // Generate thumbnails for any assets that don't have them
+      for (const asset of result) {
+        if (!asset.thumbnailPath && asset.status !== 'missing') {
+          window.electron.generateThumbnail(asset.id).then((res) => {
+            if (res.success && res.path) {
+              setThumbnails((prev) => ({ ...prev, [asset.id]: res.path! }))
+            }
+          })
+        } else if (asset.thumbnailPath) {
+          setThumbnails((prev) => ({ ...prev, [asset.id]: asset.thumbnailPath! }))
+        }
       }
+    } finally {
+      setLoading(false)
     }
   }, [tripId, refreshKey])
 
@@ -222,7 +228,11 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId,
         </div>
       )}
 
-      {filteredAssets.length === 0 ? (
+      {loading ? (
+        <div className="asset-grid-empty">
+          <p>Loading media...</p>
+        </div>
+      ) : filteredAssets.length === 0 ? (
         <div className="asset-grid-empty">
           <p>{assets.length === 0 ? 'No media imported yet' : 'No matching assets'}</p>
           {assets.length === 0 && (

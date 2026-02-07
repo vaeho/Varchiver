@@ -22,6 +22,7 @@ interface ExportPanelProps {
   clips: Clip[]
   sequences: Sequence[]
   selectedAssetId?: string | null
+  onExportComplete?: () => void
 }
 
 const PRESET_LIST = [
@@ -50,7 +51,7 @@ function formatTime(ms: number): string {
   return `${min}:${sec.toFixed(1).padStart(4, '0')}`
 }
 
-export function ExportPanel({ tripId, clips, sequences, selectedAssetId }: ExportPanelProps) {
+export function ExportPanel({ tripId, clips, sequences, selectedAssetId, onExportComplete }: ExportPanelProps) {
   const [selectedPreset, setSelectedPreset] = useState('balanced')
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [sourceType, setSourceType] = useState<'clip' | 'asset' | 'sequence'>('clip')
@@ -99,6 +100,7 @@ export function ExportPanel({ tripId, clips, sequences, selectedAssetId }: Expor
         error: res.error,
         fallback: res.h265Fallback,
       })
+      if (res.success) onExportComplete?.()
     } catch (err) {
       setResult({
         success: false,

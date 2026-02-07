@@ -4,7 +4,7 @@
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import { initDatabase, closeDatabase } from './db'
+import { initDatabase, closeDatabase, recoverStaleJobs } from './db'
 import { registerIpcHandlers } from './ipc'
 import { startWorker, stopWorker } from './worker/manager'
 import { getAppDataPath } from './paths'
@@ -60,6 +60,9 @@ app.whenReady().then(() => {
 
   // Initialize database
   initDatabase()
+
+  // Recover any jobs left in 'running' state from previous session
+  recoverStaleJobs()
 
   // Register IPC handlers
   registerIpcHandlers()

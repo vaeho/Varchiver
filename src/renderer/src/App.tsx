@@ -204,6 +204,7 @@ export function App(): React.ReactElement {
             clips={allClips}
             sequences={allSequences}
             selectedAssetId={editingAsset.id}
+            onExportComplete={loadAllClipsAndSequences}
           />
           <UploadPanel
             tripId={selectedTrip.id}
