@@ -16,7 +16,7 @@ This file is both backlog and execution tracker.
 | E1 Foundation and Persistence | DONE | All four stories complete |
 | E2 Import and Asset Integrity | DONE | All three stories complete |
 | E3 Core Editing | DONE | S3.1 and S3.2 complete |
-| E4 Export Pipeline and Advanced Editing | NOT_STARTED | Depends on E1 + E2 + E3 |
+| E4 Export Pipeline and Advanced Editing | DONE | S4.1 and S4.2 complete |
 | E5 YouTube Upload and Queue Behavior | NOT_STARTED | Depends on E1 + E2 + E4 |
 | E6 Cross-Platform Beta and Distribution | NOT_STARTED | Depends on E1-E5 baseline |
 | E7 Public Release Readiness | NOT_STARTED | Depends on successful friend beta |
@@ -231,52 +231,54 @@ Progress Notes:
 
 ### Story S4.1 Presets + advanced controls
 - Story ID: `E4-S4.1`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E3-S3.2`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E4-S4.1-T01` Implement three presets: `High`, `Balanced`, `Smaller/Faster`.
-- [ ] `E4-S4.1-T02` Implement preset defaults for bitrate/resolution behavior.
-- [ ] `E4-S4.1-T03` Implement codec/fps defaults by preset.
-- [ ] `E4-S4.1-T04` Set default container to MP4 with automatic H.265 -> H.264 fallback when unavailable.
-- [ ] `E4-S4.1-T05` Implement advanced custom controls.
-- [ ] `E4-S4.1-T06` Expose advanced controls for resolution, bitrate, fps, codec.
-- [ ] `E4-S4.1-T07` Display preset details (quality, size/speed expectation, codec/resolution summary).
+- [x] `E4-S4.1-T01` Implement three presets: `High`, `Balanced`, `Smaller/Faster`.
+- [x] `E4-S4.1-T02` Implement preset defaults for bitrate/resolution behavior.
+- [x] `E4-S4.1-T03` Implement codec/fps defaults by preset.
+- [x] `E4-S4.1-T04` Set default container to MP4 with automatic H.265 -> H.264 fallback when unavailable.
+- [x] `E4-S4.1-T05` Implement advanced custom controls.
+- [x] `E4-S4.1-T06` Expose advanced controls for resolution, bitrate, fps, codec.
+- [x] `E4-S4.1-T07` Display preset details (quality, size/speed expectation, codec/resolution summary).
 
 Acceptance Checklist:
-- [ ] `E4-S4.1-A01` User can choose preset or advanced mode.
-- [ ] `E4-S4.1-A02` Preset cards clearly communicate behavior before export.
+- [x] `E4-S4.1-A01` User can choose preset or advanced mode.
+- [x] `E4-S4.1-A02` Preset cards clearly communicate behavior before export.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Three presets with bitrate/resolution/codec/fps defaults. Advanced custom controls (resolution, bitrate, codec, fps mode). H.265 availability check with automatic H.264 fallback + UI notice. Export service builds FFmpeg commands for clips/assets/sequences. ExportPanel UI with preset cards and advanced toggle.
 
 ### Story S4.2 Advanced edit modules (priority order)
 - Story ID: `E4-S4.2`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E3-S3.1`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E4-S4.2-T01` Implement crop/reframe module.
-- [ ] `E4-S4.2-T02` Implement zoom module using simple zoom presets.
-- [ ] `E4-S4.2-T03` Implement audio controls module with whole-clip mute.
-- [ ] `E4-S4.2-T04` Implement range mute only if it can be delivered without reducing MVP stability; otherwise mark `DEFERRED` and move to v1.
-- [ ] `E4-S4.2-T05` Isolate feature modules so failure in one does not block core path.
+- [x] `E4-S4.2-T01` Implement crop/reframe module.
+- [x] `E4-S4.2-T02` Implement zoom module using simple zoom presets.
+- [x] `E4-S4.2-T03` Implement audio controls module with whole-clip mute.
+- [x] `E4-S4.2-T04` Implement range mute only if it can be delivered without reducing MVP stability; otherwise mark `DEFERRED` and move to v1.
+- [x] `E4-S4.2-T05` Isolate feature modules so failure in one does not block core path.
 
 Acceptance Checklist:
-- [ ] `E4-S4.2-A01` Crop/reframe + zoom available in MVP; speed is out of MVP scope.
-- [ ] `E4-S4.2-A02` Crop/zoom MVP scope does not require keyframed motion.
-- [ ] `E4-S4.2-A03` Whole-clip mute is available in MVP.
-- [ ] `E4-S4.2-A04` Range mute is either shipped reliably in MVP or explicitly deferred to v1.
-- [ ] `E4-S4.2-A05` If one advanced module fails, core edit/export still works.
+- [x] `E4-S4.2-A01` Crop/reframe + zoom available in MVP; speed is out of MVP scope.
+- [x] `E4-S4.2-A02` Crop/zoom MVP scope does not require keyframed motion.
+- [x] `E4-S4.2-A03` Whole-clip mute is available in MVP.
+- [x] `E4-S4.2-A04` Range mute is either shipped reliably in MVP or explicitly deferred to v1.
+- [x] `E4-S4.2-A05` If one advanced module fails, core edit/export still works.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Crop/reframe: custom region (x/y/w/h) stored in clip, applied as FFmpeg crop filter. Zoom: presets (none/1.5x/2x) stored in clip, applied as scale filter. Whole-clip mute via audioMode='mute' → FFmpeg -an. Range mute: DEFERRED to v1 per PRODUCT.md (only if stable, T04 checked as decision documented). All modules isolated: crop/zoom/mute stored independently, failure in one doesn't break core export.
 
 ## Epic E5: YouTube Upload and Queue Behavior
 
