@@ -176,7 +176,7 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
     const resolveSource = async () => {
       // Proxy already ready
       if (asset.proxyStatus === 'ready' && asset.proxyPath) {
-        setVideoSrc(`file://${asset.proxyPath}`)
+        setVideoSrc(`file://${encodeURI(asset.proxyPath)}`)
         setProxyGenerating(false)
         return
       }
@@ -188,7 +188,7 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
         const res = await window.electron.generateProxy(asset.id)
         if (cancelled) return
         if (res.success && res.path) {
-          setVideoSrc(`file://${res.path}`)
+          setVideoSrc(`file://${encodeURI(res.path)}`)
         }
         setProxyGenerating(false)
       }
