@@ -1,0 +1,417 @@
+# TASKS
+
+This file is both backlog and execution tracker.
+
+## Tracking Rules
+- Allowed story status values: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
+- Update `Status`, `Last Updated`, and `Progress Notes` whenever work starts, pauses, or completes.
+- Check off each task and acceptance item as it is completed.
+- If scope changes, update this file and record the decision in `DECISIONS.md`.
+- Keep stories ordered by dependency. Do not start blocked stories early unless dependencies are explicitly removed.
+
+## Progress Snapshot (Implementation)
+
+| Epic | Status | Notes |
+|---|---|---|
+| E1 Foundation and Persistence | NOT_STARTED | First implementation focus |
+| E2 Import and Asset Integrity | NOT_STARTED | Depends on E1 |
+| E3 Core Editing | NOT_STARTED | Depends on E1 + E2 |
+| E4 Export Pipeline and Advanced Editing | NOT_STARTED | Depends on E1 + E2 + E3 |
+| E5 YouTube Upload and Queue Behavior | NOT_STARTED | Depends on E1 + E2 + E4 |
+| E6 Cross-Platform Beta and Distribution | NOT_STARTED | Depends on E1-E5 baseline |
+| E7 Public Release Readiness | NOT_STARTED | Depends on successful friend beta |
+
+## Epic E1: Foundation and Persistence
+
+### Story S1.0 Stack bootstrap and build system
+- Story ID: `E1-S1.0`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `None`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E1-S1.0-T01` Initialize Electron + TypeScript app structure.
+- [ ] `E1-S1.0-T02` Initialize React renderer with Vite build setup.
+- [ ] `E1-S1.0-T03` Configure main/renderer IPC boundaries and security defaults.
+- [ ] `E1-S1.0-T04` Configure `electron-builder` packaging baseline.
+- [ ] `E1-S1.0-T05` Add utility-process worker scaffold for media/upload job execution.
+- [ ] `E1-S1.0-T06` Define typed RPC contract for main <-> worker communication.
+- [ ] `E1-S1.0-T07` Set up SQLite connection and Drizzle migration flow.
+- [ ] `E1-S1.0-T08` Add baseline FFmpeg/FFprobe integration wrapper.
+- [ ] `E1-S1.0-T09` Configure app-managed data directories using standard OS app-data paths.
+
+Acceptance Checklist:
+- [ ] `E1-S1.0-A01` App boots on macOS and Windows dev environments.
+- [ ] `E1-S1.0-A02` DB migrations run on startup in dev mode.
+- [ ] `E1-S1.0-A03` FFprobe metadata command works through app wrapper on both platforms.
+- [ ] `E1-S1.0-A04` Utility-process worker starts/stops cleanly and passes typed RPC health check.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+### Story S1.1 App shell and core persistence
+- Story ID: `E1-S1.1`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E1-S1.0`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E1-S1.1-T01` Build desktop shell with trip create/open/list.
+- [ ] `E1-S1.1-T02` Implement schema for `Trip`, `Asset`, `Clip`, `Sequence`, `Export`, `UploadJob`, `Settings`.
+- [ ] `E1-S1.1-T03` Add migrations and startup data checks.
+
+Acceptance Checklist:
+- [ ] `E1-S1.1-A01` Trips/settings persist across restarts.
+- [ ] `E1-S1.1-A02` Schema covers all MVP entities and queue states.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+### Story S1.2 Settings framework
+- Story ID: `E1-S1.2`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E1-S1.1`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E1-S1.2-T01` Build settings UI/storage for global storage mode (default reference).
+- [ ] `E1-S1.2-T02` Build settings UI/storage for cleanup prompt memory.
+- [ ] `E1-S1.2-T03` Build settings UI/storage for playlist automation toggle/name format.
+- [ ] `E1-S1.2-T04` Build settings UI/storage for default metadata templates.
+- [ ] `E1-S1.2-T05` Add change tracking and safe defaults.
+
+Acceptance Checklist:
+- [ ] `E1-S1.2-A01` User can set storage mode once and reuse until changed.
+- [ ] `E1-S1.2-A02` Settings changes persist and affect future operations.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+### Story S1.3 Design system and shell UX foundation
+- Story ID: `E1-S1.3`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E1-S1.0`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E1-S1.3-T01` Create design tokens for typography, color, spacing, elevation, border radius, and motion timing.
+- [ ] `E1-S1.3-T02` Implement dark-default theme with light-theme parity.
+- [ ] `E1-S1.3-T03` Build primary three-pane shell layout (`Library | Canvas | Inspector`) with responsive behavior.
+- [ ] `E1-S1.3-T04` Establish animation guidelines for navigation/state transitions in core flows.
+
+Acceptance Checklist:
+- [ ] `E1-S1.3-A01` Core shell uses tokenized styles (no ad-hoc per-component styling drift).
+- [ ] `E1-S1.3-A02` Dark and light themes both function across primary screens.
+- [ ] `E1-S1.3-A03` Three-pane layout is stable and usable on target desktop resolutions.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+## Epic E2: Import and Asset Integrity
+
+### Story S2.1 Multi-source import
+- Story ID: `E2-S2.1`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E1-S1.1`, `E1-S1.2`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E2-S2.1-T01` Add multi-source picker for files/folders/removable media.
+- [ ] `E2-S2.1-T02` Import according to global storage mode.
+- [ ] `E2-S2.1-T03` Validate supported media and report unsupported files.
+
+Acceptance Checklist:
+- [ ] `E2-S2.1-A01` User imports multiple sources into one trip successfully.
+- [ ] `E2-S2.1-A02` Import respects current global storage setting.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+### Story S2.2 Metadata and thumbnails
+- Story ID: `E2-S2.2`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E2-S2.1`, `E1-S1.0`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E2-S2.2-T01` Extract media metadata (duration, resolution, fps, codec, timestamps).
+- [ ] `E2-S2.2-T02` Generate and cache thumbnails.
+- [ ] `E2-S2.2-T03` Generate proxies lazily on first preview request.
+
+Acceptance Checklist:
+- [ ] `E2-S2.2-A01` Assets show metadata and thumbnails reliably after restart.
+- [ ] `E2-S2.2-A02` First preview of a no-proxy asset triggers proxy generation and subsequent previews use proxy.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+### Story S2.3 Missing-reference detection and relink
+- Story ID: `E2-S2.3`
+- Status: `NOT_STARTED`
+- Priority: `P1`
+- Dependencies: `E2-S2.1`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E2-S2.3-T01` Detect missing referenced files.
+- [ ] `E2-S2.3-T02` Provide relink workflow.
+- [ ] `E2-S2.3-T03` Expose file health in list and details views.
+
+Acceptance Checklist:
+- [ ] `E2-S2.3-A01` Missing files are clearly marked.
+- [ ] `E2-S2.3-A02` Relink can restore availability without re-import.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+## Epic E3: Core Editing
+
+### Story S3.1 Non-destructive core edits
+- Story ID: `E3-S3.1`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E2-S2.2`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E3-S3.1-T01` Implement trim.
+- [ ] `E3-S3.1-T02` Implement split.
+- [ ] `E3-S3.1-T03` Implement clip extraction.
+- [ ] `E3-S3.1-T04` Persist edit graph without mutating originals.
+
+Acceptance Checklist:
+- [ ] `E3-S3.1-A01` Core edits survive restart and produce expected clips.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+### Story S3.2 Sequencing and merge export
+- Story ID: `E3-S3.2`
+- Status: `NOT_STARTED`
+- Priority: `P1`
+- Dependencies: `E3-S3.1`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E3-S3.2-T01` Implement reorderable sequence view.
+- [ ] `E3-S3.2-T02` Export merged output in sequence order.
+
+Acceptance Checklist:
+- [ ] `E3-S3.2-A01` Exported merge honors sequence order and timing.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+## Epic E4: Export Pipeline and Advanced Editing
+
+### Story S4.1 Presets + advanced controls
+- Story ID: `E4-S4.1`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E3-S3.2`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E4-S4.1-T01` Implement three presets: `High`, `Balanced`, `Smaller/Faster`.
+- [ ] `E4-S4.1-T02` Implement preset defaults for bitrate/resolution behavior.
+- [ ] `E4-S4.1-T03` Implement codec/fps defaults by preset.
+- [ ] `E4-S4.1-T04` Set default container to MP4 with automatic H.265 -> H.264 fallback when unavailable.
+- [ ] `E4-S4.1-T05` Implement advanced custom controls.
+- [ ] `E4-S4.1-T06` Expose advanced controls for resolution, bitrate, fps, codec.
+- [ ] `E4-S4.1-T07` Display preset details (quality, size/speed expectation, codec/resolution summary).
+
+Acceptance Checklist:
+- [ ] `E4-S4.1-A01` User can choose preset or advanced mode.
+- [ ] `E4-S4.1-A02` Preset cards clearly communicate behavior before export.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+### Story S4.2 Advanced edit modules (priority order)
+- Story ID: `E4-S4.2`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E3-S3.1`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E4-S4.2-T01` Implement crop/reframe module.
+- [ ] `E4-S4.2-T02` Implement zoom module using simple zoom presets.
+- [ ] `E4-S4.2-T03` Implement audio controls module with whole-clip mute.
+- [ ] `E4-S4.2-T04` Implement range mute only if it can be delivered without reducing MVP stability; otherwise mark `DEFERRED` and move to v1.
+- [ ] `E4-S4.2-T05` Isolate feature modules so failure in one does not block core path.
+
+Acceptance Checklist:
+- [ ] `E4-S4.2-A01` Crop/reframe + zoom available in MVP; speed is out of MVP scope.
+- [ ] `E4-S4.2-A02` Crop/zoom MVP scope does not require keyframed motion.
+- [ ] `E4-S4.2-A03` Whole-clip mute is available in MVP.
+- [ ] `E4-S4.2-A04` Range mute is either shipped reliably in MVP or explicitly deferred to v1.
+- [ ] `E4-S4.2-A05` If one advanced module fails, core edit/export still works.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+## Epic E5: YouTube Upload and Queue Behavior
+
+### Story S5.1 Single-account OAuth
+- Story ID: `E5-S5.1`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E1-S1.0`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E5-S5.1-T01` Implement connect/disconnect flow for one account.
+- [ ] `E5-S5.1-T02` Implement system-browser OAuth with localhost callback server flow.
+- [ ] `E5-S5.1-T03` Implement PKCE + state validation in callback handling.
+- [ ] `E5-S5.1-T04` Store tokens in secure OS storage.
+
+Acceptance Checklist:
+- [ ] `E5-S5.1-A01` Account session persists across restarts.
+- [ ] `E5-S5.1-A02` No plain-text token storage.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+### Story S5.2 Upload preflight
+- Story ID: `E5-S5.2`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E5-S5.1`, `E4-S4.1`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E5-S5.2-T01` Auto-fill metadata fields with editable values.
+- [ ] `E5-S5.2-T02` Keep default description empty.
+- [ ] `E5-S5.2-T03` Apply default title fallback format `Date - Clip N`.
+- [ ] `E5-S5.2-T04` Add cleanup prompt with remember-choice option.
+
+Acceptance Checklist:
+- [ ] `E5-S5.2-A01` User can edit metadata before upload.
+- [ ] `E5-S5.2-A02` Cleanup preference behaves as selected and can be changed later.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+### Story S5.3 Resumable queue + playlist automation
+- Story ID: `E5-S5.3`
+- Status: `NOT_STARTED`
+- Priority: `P0`
+- Dependencies: `E5-S5.2`, `E2-S2.3`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E5-S5.3-T01` Build queue with resumable/retry support.
+- [ ] `E5-S5.3-T02` Execute queue jobs in utility-process worker.
+- [ ] `E5-S5.3-T03` Set default max concurrency to 2.
+- [ ] `E5-S5.3-T04` Add automatic fallback to single-job mode on repeated instability.
+- [ ] `E5-S5.3-T05` Auto-create playlist per trip by default (configurable).
+- [ ] `E5-S5.3-T06` Apply naming format `Date - TripName` with date fallback.
+- [ ] `E5-S5.3-T07` Keep generated export artifacts on failed uploads.
+- [ ] `E5-S5.3-T08` Skip missing-reference jobs and continue queue; output end-of-run report.
+- [ ] `E5-S5.3-T09` Provide summary popup and detailed report screen with retry-all and retry-selected actions.
+
+Acceptance Checklist:
+- [ ] `E5-S5.3-A01` Queue continues when some jobs are skipped/failed.
+- [ ] `E5-S5.3-A02` Queue can recover by dropping to single-job mode when instability threshold is crossed.
+- [ ] `E5-S5.3-A03` User receives quick summary and detailed report listing uploaded, failed, and skipped items.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+## Epic E6: Cross-Platform Beta and Distribution
+
+### Story S6.1 Reliability hardening
+- Story ID: `E6-S6.1`
+- Status: `NOT_STARTED`
+- Priority: `P1`
+- Dependencies: `E5-S5.3`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E6-S6.1-T01` Recover queue/export state after app restart.
+- [ ] `E6-S6.1-T02` Validate cleanup safety and retry behavior.
+- [ ] `E6-S6.1-T03` Improve error messages for media and API failures.
+- [ ] `E6-S6.1-T04` Run UI polish pass on core flows against production-quality checklist.
+
+Acceptance Checklist:
+- [ ] `E6-S6.1-A01` Interrupted workflows recover without data loss.
+- [ ] `E6-S6.1-A02` Cleanup never removes originals.
+- [ ] `E6-S6.1-A03` Core flows meet agreed animation and visual polish bar (not prototype-level UI).
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+### Story S6.2 Friend beta (macOS + Windows)
+- Story ID: `E6-S6.2`
+- Status: `NOT_STARTED`
+- Priority: `P1`
+- Dependencies: `E6-S6.1`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E6-S6.2-T01` Produce installer artifacts for both platforms.
+- [ ] `E6-S6.2-T02` Add signing/notarization pipeline for first beta build.
+- [ ] `E6-S6.2-T03` Publish builds via GitHub releases.
+- [ ] `E6-S6.2-T04` Add configurable update behavior (notify-only default, optional background download then restart prompt).
+- [ ] `E6-S6.2-T05` Keep manual installer update fallback.
+- [ ] `E6-S6.2-T06` Add in-app log export and GitHub issue template for bug reporting.
+
+Acceptance Checklist:
+- [ ] `E6-S6.2-A01` Beta users on macOS/Windows can install and update.
+- [ ] `E6-S6.2-A02` End-to-end trip workflow works in real friend testing.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+## Epic E7: Public Release Readiness
+
+### Story S7.1 Post-beta release planning
+- Story ID: `E7-S7.1`
+- Status: `NOT_STARTED`
+- Priority: `P2`
+- Dependencies: `E6-S6.2`
+- Last Updated: `2026-02-07`
+- Assignee: `Unassigned`
+
+Task Checklist:
+- [ ] `E7-S7.1-T01` Define public release channel and update policy.
+- [ ] `E7-S7.1-T02` Document rollback and support process.
+
+Acceptance Checklist:
+- [ ] `E7-S7.1-A01` Public release plan is documented and actionable.
+
+Progress Notes:
+- `2026-02-07` Story created from discovery outputs; no implementation started.
+
+## MVP Definition of Done (Trackable)
+- [ ] `MVP-DOD-01` Multi-source import works with global storage preference (reference default).
+- [ ] `MVP-DOD-02` Core edits (trim/split/extract/reorder/merge) are stable.
+- [ ] `MVP-DOD-03` Three presets and advanced export controls are available with clear preset details.
+- [ ] `MVP-DOD-04` MVP advanced edits include crop/reframe, simple zoom, and whole-clip audio mute; speed is deferred to v1.
+- [ ] `MVP-DOD-05` Upload preflight supports editable metadata and cleanup choice memory.
+- [ ] `MVP-DOD-06` Missing-reference items are skipped and reported while queue continues.
+- [ ] `MVP-DOD-07` Playlist automation and naming defaults work as configured.
+- [ ] `MVP-DOD-08` Friend beta succeeds on macOS and Windows via GitHub-distributed builds.
