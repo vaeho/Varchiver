@@ -14,7 +14,7 @@ This file is both backlog and execution tracker.
 | Epic | Status | Notes |
 |---|---|---|
 | E1 Foundation and Persistence | DONE | All four stories complete |
-| E2 Import and Asset Integrity | NOT_STARTED | Depends on E1 |
+| E2 Import and Asset Integrity | DONE | All three stories complete |
 | E3 Core Editing | NOT_STARTED | Depends on E1 + E2 |
 | E4 Export Pipeline and Advanced Editing | NOT_STARTED | Depends on E1 + E2 + E3 |
 | E5 YouTube Upload and Queue Behavior | NOT_STARTED | Depends on E1 + E2 + E4 |
@@ -123,63 +123,67 @@ Progress Notes:
 
 ### Story S2.1 Multi-source import
 - Story ID: `E2-S2.1`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E1-S1.1`, `E1-S1.2`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E2-S2.1-T01` Add multi-source picker for files/folders/removable media.
-- [ ] `E2-S2.1-T02` Import according to global storage mode.
-- [ ] `E2-S2.1-T03` Validate supported media and report unsupported files.
+- [x] `E2-S2.1-T01` Add multi-source picker for files/folders/removable media.
+- [x] `E2-S2.1-T02` Import according to global storage mode.
+- [x] `E2-S2.1-T03` Validate supported media and report unsupported files.
 
 Acceptance Checklist:
-- [ ] `E2-S2.1-A01` User imports multiple sources into one trip successfully.
-- [ ] `E2-S2.1-A02` Import respects current global storage setting.
+- [x] `E2-S2.1-A01` User imports multiple sources into one trip successfully.
+- [x] `E2-S2.1-A02` Import respects current global storage setting.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Multi-source import service with file/folder dialog, recursive directory scanning, 16 supported media extensions, storage mode handling (reference/managed_copy). Asset CRUD operations. AssetGrid UI with import button, filter tabs, import result notification. Committed backend + frontend.
 
 ### Story S2.2 Metadata and thumbnails
 - Story ID: `E2-S2.2`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E2-S2.1`, `E1-S1.0`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E2-S2.2-T01` Extract media metadata (duration, resolution, fps, codec, timestamps).
-- [ ] `E2-S2.2-T02` Generate and cache thumbnails.
-- [ ] `E2-S2.2-T03` Generate proxies lazily on first preview request.
+- [x] `E2-S2.2-T01` Extract media metadata (duration, resolution, fps, codec, timestamps).
+- [x] `E2-S2.2-T02` Generate and cache thumbnails.
+- [x] `E2-S2.2-T03` Generate proxies lazily on first preview request.
 
 Acceptance Checklist:
-- [ ] `E2-S2.2-A01` Assets show metadata and thumbnails reliably after restart.
-- [ ] `E2-S2.2-A02` First preview of a no-proxy asset triggers proxy generation and subsequent previews use proxy.
+- [x] `E2-S2.2-A01` Assets show metadata and thumbnails reliably after restart.
+- [x] `E2-S2.2-A02` First preview of a no-proxy asset triggers proxy generation and subsequent previews use proxy.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` FFprobe metadata extraction during import. Thumbnail generation at 10% of duration. AssetGrid displays thumbnails, AssetInspector shows full metadata.
+- `2026-02-07` Lazy proxy generation: 720p H.264 via FFmpeg, per-asset proxy status tracking, deduplication of concurrent requests. IPC + preload bridge complete.
 
 ### Story S2.3 Missing-reference detection and relink
 - Story ID: `E2-S2.3`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P1`
 - Dependencies: `E2-S2.1`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E2-S2.3-T01` Detect missing referenced files.
-- [ ] `E2-S2.3-T02` Provide relink workflow.
-- [ ] `E2-S2.3-T03` Expose file health in list and details views.
+- [x] `E2-S2.3-T01` Detect missing referenced files.
+- [x] `E2-S2.3-T02` Provide relink workflow.
+- [x] `E2-S2.3-T03` Expose file health in list and details views.
 
 Acceptance Checklist:
-- [ ] `E2-S2.3-A01` Missing files are clearly marked.
-- [ ] `E2-S2.3-A02` Relink can restore availability without re-import.
+- [x] `E2-S2.3-A01` Missing files are clearly marked.
+- [x] `E2-S2.3-A02` Relink can restore availability without re-import.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Integrity check scans all trip assets for missing source files, updates status. Relink workflow with file dialog to pick new path. AssetGrid shows missing badge with reduced opacity. AssetInspector shows status and Relink File button for missing assets.
 
 ## Epic E3: Core Editing
 
