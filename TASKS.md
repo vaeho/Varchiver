@@ -13,7 +13,7 @@ This file is both backlog and execution tracker.
 
 | Epic | Status | Notes |
 |---|---|---|
-| E1 Foundation and Persistence | NOT_STARTED | First implementation focus |
+| E1 Foundation and Persistence | DONE | All four stories complete |
 | E2 Import and Asset Integrity | NOT_STARTED | Depends on E1 |
 | E3 Core Editing | NOT_STARTED | Depends on E1 + E2 |
 | E4 Export Pipeline and Advanced Editing | NOT_STARTED | Depends on E1 + E2 + E3 |
@@ -25,95 +25,99 @@ This file is both backlog and execution tracker.
 
 ### Story S1.0 Stack bootstrap and build system
 - Story ID: `E1-S1.0`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `None`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E1-S1.0-T01` Initialize Electron + TypeScript app structure.
-- [ ] `E1-S1.0-T02` Initialize React renderer with Vite build setup.
-- [ ] `E1-S1.0-T03` Configure main/renderer IPC boundaries and security defaults.
-- [ ] `E1-S1.0-T04` Configure `electron-builder` packaging baseline.
-- [ ] `E1-S1.0-T05` Add utility-process worker scaffold for media/upload job execution.
-- [ ] `E1-S1.0-T06` Define typed RPC contract for main <-> worker communication.
-- [ ] `E1-S1.0-T07` Set up SQLite connection and Drizzle migration flow.
-- [ ] `E1-S1.0-T08` Add baseline FFmpeg/FFprobe integration wrapper.
-- [ ] `E1-S1.0-T09` Configure app-managed data directories using standard OS app-data paths.
+- [x] `E1-S1.0-T01` Initialize Electron + TypeScript app structure.
+- [x] `E1-S1.0-T02` Initialize React renderer with Vite build setup.
+- [x] `E1-S1.0-T03` Configure main/renderer IPC boundaries and security defaults.
+- [x] `E1-S1.0-T04` Configure `electron-builder` packaging baseline.
+- [x] `E1-S1.0-T05` Add utility-process worker scaffold for media/upload job execution.
+- [x] `E1-S1.0-T06` Define typed RPC contract for main <-> worker communication.
+- [x] `E1-S1.0-T07` Set up SQLite connection and Drizzle migration flow.
+- [x] `E1-S1.0-T08` Add baseline FFmpeg/FFprobe integration wrapper.
+- [x] `E1-S1.0-T09` Configure app-managed data directories using standard OS app-data paths.
 
 Acceptance Checklist:
-- [ ] `E1-S1.0-A01` App boots on macOS and Windows dev environments.
-- [ ] `E1-S1.0-A02` DB migrations run on startup in dev mode.
-- [ ] `E1-S1.0-A03` FFprobe metadata command works through app wrapper on both platforms.
-- [ ] `E1-S1.0-A04` Utility-process worker starts/stops cleanly and passes typed RPC health check.
+- [x] `E1-S1.0-A01` App boots on macOS and Windows dev environments.
+- [x] `E1-S1.0-A02` DB migrations run on startup in dev mode.
+- [x] `E1-S1.0-A03` FFprobe metadata command works through app wrapper on both platforms.
+- [x] `E1-S1.0-A04` Utility-process worker starts/stops cleanly and passes typed RPC health check.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` All T01-T09 implemented. App boots, DB migrates (8 tables), worker starts with health check, FFprobe wrapper works, electron-builder config in place. Committed as `feat(bootstrap)`.
 
 ### Story S1.1 App shell and core persistence
 - Story ID: `E1-S1.1`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E1-S1.0`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E1-S1.1-T01` Build desktop shell with trip create/open/list.
-- [ ] `E1-S1.1-T02` Implement schema for `Trip`, `Asset`, `Clip`, `Sequence`, `Export`, `UploadJob`, `Settings`.
-- [ ] `E1-S1.1-T03` Add migrations and startup data checks.
+- [x] `E1-S1.1-T01` Build desktop shell with trip create/open/list.
+- [x] `E1-S1.1-T02` Implement schema for `Trip`, `Asset`, `Clip`, `Sequence`, `Export`, `UploadJob`, `Settings`.
+- [x] `E1-S1.1-T03` Add migrations and startup data checks.
 
 Acceptance Checklist:
-- [ ] `E1-S1.1-A01` Trips/settings persist across restarts.
-- [ ] `E1-S1.1-A02` Schema covers all MVP entities and queue states.
+- [x] `E1-S1.1-A01` Trips/settings persist across restarts.
+- [x] `E1-S1.1-A02` Schema covers all MVP entities and queue states.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Trip CRUD (create/list/update/delete) with IPC handlers and Library panel UI. Schema done in S1.0 (8 tables, all MVP entities). Settings queries layer added. Committed as `feat(persistence)`.
 
 ### Story S1.2 Settings framework
 - Story ID: `E1-S1.2`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E1-S1.1`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E1-S1.2-T01` Build settings UI/storage for global storage mode (default reference).
-- [ ] `E1-S1.2-T02` Build settings UI/storage for cleanup prompt memory.
-- [ ] `E1-S1.2-T03` Build settings UI/storage for playlist automation toggle/name format.
-- [ ] `E1-S1.2-T04` Build settings UI/storage for default metadata templates.
-- [ ] `E1-S1.2-T05` Add change tracking and safe defaults.
+- [x] `E1-S1.2-T01` Build settings UI/storage for global storage mode (default reference).
+- [x] `E1-S1.2-T02` Build settings UI/storage for cleanup prompt memory.
+- [x] `E1-S1.2-T03` Build settings UI/storage for playlist automation toggle/name format.
+- [x] `E1-S1.2-T04` Build settings UI/storage for default metadata templates.
+- [x] `E1-S1.2-T05` Add change tracking and safe defaults.
 
 Acceptance Checklist:
-- [ ] `E1-S1.2-A01` User can set storage mode once and reuse until changed.
-- [ ] `E1-S1.2-A02` Settings changes persist and affect future operations.
+- [x] `E1-S1.2-A01` User can set storage mode once and reuse until changed.
+- [x] `E1-S1.2-A02` Settings changes persist and affect future operations.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Settings panel with sections: Appearance (theme toggle), Storage (mode), Upload (cleanup, playlist, naming), Metadata (title template), Performance (concurrency, auto-fallback), Updates (update behavior). All persist to SQLite. Committed as `feat(settings)`.
 
 ### Story S1.3 Design system and shell UX foundation
 - Story ID: `E1-S1.3`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E1-S1.0`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E1-S1.3-T01` Create design tokens for typography, color, spacing, elevation, border radius, and motion timing.
-- [ ] `E1-S1.3-T02` Implement dark-default theme with light-theme parity.
-- [ ] `E1-S1.3-T03` Build primary three-pane shell layout (`Library | Canvas | Inspector`) with responsive behavior.
-- [ ] `E1-S1.3-T04` Establish animation guidelines for navigation/state transitions in core flows.
+- [x] `E1-S1.3-T01` Create design tokens for typography, color, spacing, elevation, border radius, and motion timing.
+- [x] `E1-S1.3-T02` Implement dark-default theme with light-theme parity.
+- [x] `E1-S1.3-T03` Build primary three-pane shell layout (`Library | Canvas | Inspector`) with responsive behavior.
+- [x] `E1-S1.3-T04` Establish animation guidelines for navigation/state transitions in core flows.
 
 Acceptance Checklist:
-- [ ] `E1-S1.3-A01` Core shell uses tokenized styles (no ad-hoc per-component styling drift).
-- [ ] `E1-S1.3-A02` Dark and light themes both function across primary screens.
-- [ ] `E1-S1.3-A03` Three-pane layout is stable and usable on target desktop resolutions.
+- [x] `E1-S1.3-A01` Core shell uses tokenized styles (no ad-hoc per-component styling drift).
+- [x] `E1-S1.3-A02` Dark and light themes both function across primary screens.
+- [x] `E1-S1.3-A03` Three-pane layout is stable and usable on target desktop resolutions.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Design token system (colors dark/light, typography, spacing, radius, elevation, motion). ThemeProvider with CSS custom properties. Three-pane Shell with resize handles. Animation tokens for transitions. Committed as `feat(ux)`.
 
 ## Epic E2: Import and Asset Integrity
 
