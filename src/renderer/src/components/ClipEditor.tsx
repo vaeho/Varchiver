@@ -178,24 +178,18 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
     let cancelled = false
 
     const resolveSource = async () => {
-      // Proxy already ready
-      if (asset.proxyStatus === 'ready' && asset.proxyPath) {
-        setVideoSrc(`media-local://${encodeURI(asset.proxyPath)}`)
-        setProxyGenerating(false)
-        return
-      }
+      if (asset.status === 'missing') return
 
-      // Generate proxy (show loading state, don't fall back to source)
-      if (asset.status !== 'missing') {
-        setProxyGenerating(true)
-        setVideoSrc(null)
-        const res = await window.electron.generateProxy(asset.id)
-        if (cancelled) return
-        if (res.success && res.path) {
-          setVideoSrc(`media-local://${encodeURI(res.path)}`)
-        }
-        setProxyGenerating(false)
+      // Always go through generateProxy - it checks if file exists on disk,
+      // regenerates if deleted, and deduplicates concurrent requests.
+      setProxyGenerating(true)
+      setVideoSrc(null)
+      const res = await window.electron.generateProxy(asset.id)
+      if (cancelled) return
+      if (res.success && res.path) {
+        setVideoSrc(`media-local://${encodeURI(res.path)}`)
       }
+      setProxyGenerating(false)
     }
     resolveSource()
 
