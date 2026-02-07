@@ -8,6 +8,7 @@ import { initDatabase, closeDatabase, recoverStaleJobs } from './db'
 import { registerIpcHandlers } from './ipc'
 import { startWorker, stopWorker } from './worker/manager'
 import { getAppDataPath } from './paths'
+import { initUpdater } from './updater'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -72,6 +73,11 @@ app.whenReady().then(() => {
 
   // Create main window
   createWindow()
+
+  // Init auto-updater (only in packaged builds)
+  if (app.isPackaged) {
+    initUpdater()
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

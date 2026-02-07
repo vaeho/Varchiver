@@ -8,6 +8,10 @@ files:
   - "!node_modules/**/*"
 asarUnpack:
   - "**/*.node"
+publish:
+  provider: github
+  owner: vakho
+  repo: Varchiver
 mac:
   category: public.app-category.video
   target:
@@ -19,6 +23,7 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  notarize: false
 win:
   target:
     - target: nsis
@@ -30,5 +35,9 @@ nsis:
 extraResources:
   - from: resources/
     to: resources/
+    filter:
+      - "**/*"
+  - from: drizzle/
+    to: resources/migrations/
     filter:
       - "**/*"

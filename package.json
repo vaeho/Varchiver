@@ -23,6 +23,7 @@
     "@electron-toolkit/utils": "^3.0.0",
     "better-sqlite3": "^11.7.0",
     "drizzle-orm": "^0.38.0",
+    "electron-updater": "^6.7.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

@@ -279,6 +279,42 @@ export function SettingsPanel({ visible, onClose }: SettingsPanelProps) {
               )}
             </SettingsRow>
           </SettingsSection>
+
+          <SettingsSection title="Support">
+            <SettingsRow
+              label="Export logs"
+              description="Save diagnostic info for bug reports"
+            >
+              <button
+                className="settings-select"
+                style={{ cursor: 'pointer', background: 'var(--color-bg-hover)', border: '1px solid var(--color-border-subtle)', borderRadius: 4, padding: '4px 10px', font: 'inherit', fontSize: 12, color: 'var(--color-text-primary)' }}
+                onClick={async () => {
+                  await window.electron.exportLogs()
+                }}
+              >
+                Export
+              </button>
+            </SettingsRow>
+            <SettingsRow
+              label="Check for updates"
+              description="Look for a newer version"
+            >
+              <button
+                className="settings-select"
+                style={{ cursor: 'pointer', background: 'var(--color-bg-hover)', border: '1px solid var(--color-border-subtle)', borderRadius: 4, padding: '4px 10px', font: 'inherit', fontSize: 12, color: 'var(--color-text-primary)' }}
+                onClick={async () => {
+                  const res = await window.electron.checkForUpdates()
+                  if (res.available) {
+                    alert(`Update available: v${res.version}`)
+                  } else {
+                    alert('You are on the latest version.')
+                  }
+                }}
+              >
+                Check
+              </button>
+            </SettingsRow>
+          </SettingsSection>
         </div>
       </div>
     </div>

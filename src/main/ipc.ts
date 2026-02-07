@@ -75,6 +75,8 @@ import {
   ensureTripPlaylist,
 } from './youtube/queue'
 import { cleanupExportFile, cleanupTripExports } from './export/cleanup'
+import { checkForUpdates } from './updater'
+import { exportLogs } from './log-export'
 import { showImportDialog, importFiles } from './import/service'
 import { checkTripIntegrity, relinkAssetFile } from './import/integrity'
 import { join, extname } from 'path'
@@ -492,4 +494,14 @@ export function registerIpcHandlers(): void {
       return relinkAssetFile(assetId, result.filePaths[0])
     }
   )
+
+  // Updates
+  ipcMain.handle(IPC_CHANNELS.UPDATE_CHECK, async () => {
+    return checkForUpdates()
+  })
+
+  // Log export
+  ipcMain.handle(IPC_CHANNELS.LOG_EXPORT, async () => {
+    return exportLogs()
+  })
 }

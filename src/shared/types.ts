@@ -114,6 +114,10 @@ export const IPC_CHANNELS = {
   // Integrity
   INTEGRITY_CHECK: 'integrity:check',
   INTEGRITY_RELINK: 'integrity:relink',
+  // Updates
+  UPDATE_CHECK: 'update:check',
+  // Logs
+  LOG_EXPORT: 'log:export',
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

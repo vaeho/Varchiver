@@ -201,6 +201,14 @@ const api = {
     assetId: string
   ): Promise<{ success: boolean; error?: string }> =>
     ipcRenderer.invoke(IPC_CHANNELS.INTEGRITY_RELINK, assetId),
+
+  // Updates
+  checkForUpdates: (): Promise<{ available: boolean; version?: string }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_CHECK),
+
+  // Log export
+  exportLogs: (): Promise<{ success: boolean; path?: string; error?: string }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.LOG_EXPORT),
 }
 
 export type ElectronApi = typeof api
