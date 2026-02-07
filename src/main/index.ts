@@ -1,7 +1,7 @@
 // Electron main process entry point
 // E1-S1.0-T01: Electron + TypeScript app structure
 
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, shell, protocol, net } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { initDatabase, closeDatabase, recoverStaleJobs } from './db'
@@ -48,7 +48,18 @@ function createWindow(): void {
   }
 }
 
+// Register custom protocol for serving local media files (thumbnails, proxies, videos).
+// Chromium blocks file:// from HTTP origins (Vite dev server), so we use a custom scheme.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'media-local', privileges: { stream: true, bypassCSP: true } },
+])
+
 app.whenReady().then(() => {
+  // Handle media-local:// requests by serving local files
+  protocol.handle('media-local', (request) => {
+    const filePath = decodeURIComponent(request.url.replace('media-local://', ''))
+    return net.fetch(`file://${filePath}`)
+  })
   // Set app user model id for Windows
   electronApp.setAppUserModelId('com.varchiver.app')
 

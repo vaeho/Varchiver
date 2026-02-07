@@ -62,13 +62,13 @@ function doGenerateProxy(
   const ffmpeg = getFfmpegPath()
 
   const proc = spawn(ffmpeg, [
-    '-threads', '2',
+    '-threads', '4',
     '-i', sourcePath,
     '-vf', 'scale=-2:720',
     '-c:v', 'libx264',
     '-preset', 'ultrafast',
     '-crf', '28',
-    '-x264-params', 'threads=2:lookahead_threads=1',
+    '-x264-params', 'threads=4:lookahead_threads=1',
     '-c:a', 'aac',
     '-b:a', '128k',
     '-movflags', '+faststart',

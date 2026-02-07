@@ -84,7 +84,7 @@ function AssetCard({
     >
       <div className="asset-card-thumb">
         {thumbUrl ? (
-          <img src={`file://${encodeURI(thumbUrl)}`} alt={fileName} className="asset-card-img" />
+          <img src={`media-local://${encodeURI(thumbUrl)}`} alt={fileName} className="asset-card-img" />
         ) : (
           <div className="asset-card-placeholder">
             {isMissing ? '\u26A0' : '\u25B6'}
