@@ -116,6 +116,13 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.YT_DISCONNECT),
   ytStatus: (): Promise<{ connected: boolean; email?: string }> =>
     ipcRenderer.invoke(IPC_CHANNELS.YT_STATUS),
+  ytSaveCredentials: (
+    clientId: string,
+    clientSecret: string
+  ): Promise<{ success: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.YT_SAVE_CREDENTIALS, clientId, clientSecret),
+  ytHasCredentials: (): Promise<{ configured: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.YT_HAS_CREDENTIALS),
 
   // Upload
   createUploadJob: (input: {

@@ -10,10 +10,11 @@ import { join } from 'path'
 import { getSettings, updateSettings } from '../db/settings-queries'
 import { getAppDataPath } from '../paths'
 
-// These would be set from app config / environment
-// For now, placeholder that the user configures on first setup
-let CLIENT_ID = ''
-let CLIENT_SECRET = ''
+// Client credentials are baked in at build time via MAIN_VITE_ env vars.
+// For dev: create .env with MAIN_VITE_YT_CLIENT_ID and MAIN_VITE_YT_CLIENT_SECRET.
+// For CI: set these as environment variables before building.
+let CLIENT_ID = (import.meta.env.MAIN_VITE_YT_CLIENT_ID as string) || ''
+let CLIENT_SECRET = (import.meta.env.MAIN_VITE_YT_CLIENT_SECRET as string) || ''
 const REDIRECT_PORT = 28749
 const REDIRECT_URI = `http://localhost:${REDIRECT_PORT}/callback`
 const SCOPES = [
@@ -37,6 +38,59 @@ let cachedTokens: TokenData | null = null
 export function configureOAuth(clientId: string, clientSecret: string): void {
   CLIENT_ID = clientId
   CLIENT_SECRET = clientSecret
+}
+
+/**
+ * Store OAuth client credentials securely using safeStorage.
+ */
+export function storeCredentials(clientId: string, clientSecret: string): void {
+  const data = JSON.stringify({ clientId, clientSecret })
+  const credPath = join(getAppDataPath(), '.yt-credentials')
+
+  if (safeStorage.isEncryptionAvailable()) {
+    const encrypted = safeStorage.encryptString(data)
+    writeFileSync(credPath, encrypted)
+  } else {
+    // Fallback: write as plain text (less secure, but functional)
+    writeFileSync(credPath, data, 'utf-8')
+  }
+
+  configureOAuth(clientId, clientSecret)
+}
+
+/**
+ * Load stored credentials on startup.
+ * Returns true if credentials were loaded successfully.
+ */
+export function loadStoredCredentials(): boolean {
+  try {
+    const credPath = join(getAppDataPath(), '.yt-credentials')
+    if (!existsSync(credPath)) return false
+
+    let data: string
+    if (safeStorage.isEncryptionAvailable()) {
+      const encrypted = readFileSync(credPath)
+      data = safeStorage.decryptString(encrypted)
+    } else {
+      data = readFileSync(credPath, 'utf-8')
+    }
+
+    const parsed = JSON.parse(data) as { clientId: string; clientSecret: string }
+    if (parsed.clientId && parsed.clientSecret) {
+      configureOAuth(parsed.clientId, parsed.clientSecret)
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Check if credentials are configured.
+ */
+export function hasCredentials(): boolean {
+  return CLIENT_ID !== '' && CLIENT_SECRET !== ''
 }
 
 /**

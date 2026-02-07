@@ -67,6 +67,8 @@ import {
   disconnectAccount,
   isConnected,
   configureOAuth,
+  storeCredentials,
+  hasCredentials,
 } from './youtube/oauth'
 import {
   createUploadJob,
@@ -333,6 +335,18 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.YT_STATUS, async () => {
     return isConnected()
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.YT_SAVE_CREDENTIALS,
+    (_event, clientId: string, clientSecret: string) => {
+      storeCredentials(clientId, clientSecret)
+      return { success: true }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.YT_HAS_CREDENTIALS, () => {
+    return { configured: hasCredentials() }
   })
 
   // Upload

@@ -95,6 +95,8 @@ export const IPC_CHANNELS = {
   YT_DISCONNECT: 'yt:disconnect',
   YT_STATUS: 'yt:status',
   YT_CONFIGURE: 'yt:configure',
+  YT_SAVE_CREDENTIALS: 'yt:saveCredentials',
+  YT_HAS_CREDENTIALS: 'yt:hasCredentials',
   // Upload
   UPLOAD_CREATE_JOB: 'upload:createJob',
   UPLOAD_LIST: 'upload:list',
