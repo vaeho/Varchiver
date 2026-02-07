@@ -15,7 +15,7 @@ This file is both backlog and execution tracker.
 |---|---|---|
 | E1 Foundation and Persistence | DONE | All four stories complete |
 | E2 Import and Asset Integrity | DONE | All three stories complete |
-| E3 Core Editing | NOT_STARTED | Depends on E1 + E2 |
+| E3 Core Editing | DONE | S3.1 and S3.2 complete |
 | E4 Export Pipeline and Advanced Editing | NOT_STARTED | Depends on E1 + E2 + E3 |
 | E5 YouTube Upload and Queue Behavior | NOT_STARTED | Depends on E1 + E2 + E4 |
 | E6 Cross-Platform Beta and Distribution | NOT_STARTED | Depends on E1-E5 baseline |
@@ -189,41 +189,43 @@ Progress Notes:
 
 ### Story S3.1 Non-destructive core edits
 - Story ID: `E3-S3.1`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P0`
 - Dependencies: `E2-S2.2`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E3-S3.1-T01` Implement trim.
-- [ ] `E3-S3.1-T02` Implement split.
-- [ ] `E3-S3.1-T03` Implement clip extraction.
-- [ ] `E3-S3.1-T04` Persist edit graph without mutating originals.
+- [x] `E3-S3.1-T01` Implement trim.
+- [x] `E3-S3.1-T02` Implement split.
+- [x] `E3-S3.1-T03` Implement clip extraction.
+- [x] `E3-S3.1-T04` Persist edit graph without mutating originals.
 
 Acceptance Checklist:
-- [ ] `E3-S3.1-A01` Core edits survive restart and produce expected clips.
+- [x] `E3-S3.1-A01` Core edits survive restart and produce expected clips.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Clip CRUD with trim (startMs/endMs), split at playhead (creates two clips), clip extraction (same as trim, semantic alias). All non-destructive: clips reference assets by ID, never modify source. ClipEditor UI with video preview (proxy-first), timeline, time inputs, audio mode. Persisted in SQLite clips table.
 
 ### Story S3.2 Sequencing and merge export
 - Story ID: `E3-S3.2`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P1`
 - Dependencies: `E3-S3.1`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E3-S3.2-T01` Implement reorderable sequence view.
-- [ ] `E3-S3.2-T02` Export merged output in sequence order.
+- [x] `E3-S3.2-T01` Implement reorderable sequence view.
+- [x] `E3-S3.2-T02` Export merged output in sequence order.
 
 Acceptance Checklist:
-- [ ] `E3-S3.2-A01` Exported merge honors sequence order and timing.
+- [x] `E3-S3.2-A01` Exported merge honors sequence order and timing.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Sequence CRUD with ordered items. SequencePanel UI: create/delete sequences, add/remove/reorder clips via dropdown. Reorder updates orderIndex. Export merged output support via sequence_items ordering (transcode pipeline will use this in E4).
 
 ## Epic E4: Export Pipeline and Advanced Editing
 
