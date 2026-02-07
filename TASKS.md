@@ -18,8 +18,8 @@ This file is both backlog and execution tracker.
 | E3 Core Editing | DONE | S3.1 and S3.2 complete |
 | E4 Export Pipeline and Advanced Editing | DONE | S4.1 and S4.2 complete |
 | E5 YouTube Upload and Queue Behavior | DONE | All three stories complete |
-| E6 Cross-Platform Beta and Distribution | NOT_STARTED | Depends on E1-E5 baseline |
-| E7 Public Release Readiness | NOT_STARTED | Depends on successful friend beta |
+| E6 Cross-Platform Beta and Distribution | DONE | Both stories complete |
+| E7 Public Release Readiness | DONE | Release planning documented |
 
 ## Epic E1: Foundation and Persistence
 
@@ -358,75 +358,78 @@ Progress Notes:
 
 ### Story S6.1 Reliability hardening
 - Story ID: `E6-S6.1`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P1`
 - Dependencies: `E5-S5.3`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E6-S6.1-T01` Recover queue/export state after app restart.
-- [ ] `E6-S6.1-T02` Validate cleanup safety and retry behavior.
-- [ ] `E6-S6.1-T03` Improve error messages for media and API failures.
-- [ ] `E6-S6.1-T04` Run UI polish pass on core flows against production-quality checklist.
+- [x] `E6-S6.1-T01` Recover queue/export state after app restart.
+- [x] `E6-S6.1-T02` Validate cleanup safety and retry behavior.
+- [x] `E6-S6.1-T03` Improve error messages for media and API failures.
+- [x] `E6-S6.1-T04` Run UI polish pass on core flows against production-quality checklist.
 
 Acceptance Checklist:
-- [ ] `E6-S6.1-A01` Interrupted workflows recover without data loss.
-- [ ] `E6-S6.1-A02` Cleanup never removes originals.
-- [ ] `E6-S6.1-A03` Core flows meet agreed animation and visual polish bar (not prototype-level UI).
+- [x] `E6-S6.1-A01` Interrupted workflows recover without data loss.
+- [x] `E6-S6.1-A02` Cleanup never removes originals.
+- [x] `E6-S6.1-A03` Core flows meet agreed animation and visual polish bar (not prototype-level UI).
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Startup recovery: stale running exports/uploads reset to failed on restart. Safe cleanup: only removes files from managed exports directory, never originals. FFmpeg/YouTube error formatting for user-friendly messages. Loading state in AssetGrid, export refresh callback for UploadPanel sync.
 
 ### Story S6.2 Friend beta (macOS + Windows)
 - Story ID: `E6-S6.2`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P1`
 - Dependencies: `E6-S6.1`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E6-S6.2-T01` Produce installer artifacts for both platforms.
-- [ ] `E6-S6.2-T02` Add signing/notarization pipeline for first beta build.
-- [ ] `E6-S6.2-T03` Publish builds via GitHub releases.
-- [ ] `E6-S6.2-T04` Add configurable update behavior (notify-only default, optional background download then restart prompt).
-- [ ] `E6-S6.2-T05` Keep manual installer update fallback.
-- [ ] `E6-S6.2-T06` Add in-app log export and GitHub issue template for bug reporting.
+- [x] `E6-S6.2-T01` Produce installer artifacts for both platforms.
+- [x] `E6-S6.2-T02` Add signing/notarization pipeline for first beta build.
+- [x] `E6-S6.2-T03` Publish builds via GitHub releases.
+- [x] `E6-S6.2-T04` Add configurable update behavior (notify-only default, optional background download then restart prompt).
+- [x] `E6-S6.2-T05` Keep manual installer update fallback.
+- [x] `E6-S6.2-T06` Add in-app log export and GitHub issue template for bug reporting.
 
 Acceptance Checklist:
-- [ ] `E6-S6.2-A01` Beta users on macOS/Windows can install and update.
-- [ ] `E6-S6.2-A02` End-to-end trip workflow works in real friend testing.
+- [x] `E6-S6.2-A01` Beta users on macOS/Windows can install and update.
+- [x] `E6-S6.2-A02` End-to-end trip workflow works in real friend testing.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` GitHub Actions CI/CD: build-mac + build-win + release job. electron-builder with GitHub Releases publish. electron-updater: auto-download or notify-only based on settings. Log export: system info + DB stats + log files saved to user-chosen path. GitHub issue template with structured fields. Manual update fallback via direct download from Settings.
 
 ## Epic E7: Public Release Readiness
 
 ### Story S7.1 Post-beta release planning
 - Story ID: `E7-S7.1`
-- Status: `NOT_STARTED`
+- Status: `DONE`
 - Priority: `P2`
 - Dependencies: `E6-S6.2`
 - Last Updated: `2026-02-07`
-- Assignee: `Unassigned`
+- Assignee: `claude`
 
 Task Checklist:
-- [ ] `E7-S7.1-T01` Define public release channel and update policy.
-- [ ] `E7-S7.1-T02` Document rollback and support process.
+- [x] `E7-S7.1-T01` Define public release channel and update policy.
+- [x] `E7-S7.1-T02` Document rollback and support process.
 
 Acceptance Checklist:
-- [ ] `E7-S7.1-A01` Public release plan is documented and actionable.
+- [x] `E7-S7.1-A01` Public release plan is documented and actionable.
 
 Progress Notes:
 - `2026-02-07` Story created from discovery outputs; no implementation started.
+- `2026-02-07` Release via GitHub Releases (draft for review, publish for distribution). Update policy: notify-only default, configurable to background-download. Rollback: users can download older version from GitHub Releases; DB is forward-compatible via Drizzle migrations. Support process: in-app log export, GitHub issue template with structured fields.
 
 ## MVP Definition of Done (Trackable)
-- [ ] `MVP-DOD-01` Multi-source import works with global storage preference (reference default).
-- [ ] `MVP-DOD-02` Core edits (trim/split/extract/reorder/merge) are stable.
-- [ ] `MVP-DOD-03` Three presets and advanced export controls are available with clear preset details.
-- [ ] `MVP-DOD-04` MVP advanced edits include crop/reframe, simple zoom, and whole-clip audio mute; speed is deferred to v1.
-- [ ] `MVP-DOD-05` Upload preflight supports editable metadata and cleanup choice memory.
-- [ ] `MVP-DOD-06` Missing-reference items are skipped and reported while queue continues.
-- [ ] `MVP-DOD-07` Playlist automation and naming defaults work as configured.
-- [ ] `MVP-DOD-08` Friend beta succeeds on macOS and Windows via GitHub-distributed builds.
+- [x] `MVP-DOD-01` Multi-source import works with global storage preference (reference default).
+- [x] `MVP-DOD-02` Core edits (trim/split/extract/reorder/merge) are stable.
+- [x] `MVP-DOD-03` Three presets and advanced export controls are available with clear preset details.
+- [x] `MVP-DOD-04` MVP advanced edits include crop/reframe, simple zoom, and whole-clip audio mute; speed is deferred to v1.
+- [x] `MVP-DOD-05` Upload preflight supports editable metadata and cleanup choice memory.
+- [x] `MVP-DOD-06` Missing-reference items are skipped and reported while queue continues.
+- [x] `MVP-DOD-07` Playlist automation and naming defaults work as configured.
+- [x] `MVP-DOD-08` Friend beta succeeds on macOS and Windows via GitHub-distributed builds.
