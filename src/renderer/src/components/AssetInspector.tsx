@@ -28,6 +28,7 @@ interface AssetInspectorProps {
   onRelink?: (assetId: string) => void
   onDelete?: (assetId: string) => void
   onToggleKind?: (assetId: string, newKind: 'raw' | 'highlight') => void
+  onEdit?: () => void
 }
 
 function formatDuration(ms: number): string {
@@ -65,7 +66,7 @@ function InfoRow({ label, value, className = '' }: { label: string; value: strin
   )
 }
 
-export function AssetInspector({ asset, onRelink, onDelete, onToggleKind }: AssetInspectorProps) {
+export function AssetInspector({ asset, onRelink, onDelete, onToggleKind, onEdit }: AssetInspectorProps) {
   if (!asset) {
     return (
       <div className="inspector-empty">
@@ -116,6 +117,14 @@ export function AssetInspector({ asset, onRelink, onDelete, onToggleKind }: Asse
       </div>
 
       <div className="inspector-actions">
+        {onEdit && (
+          <button
+            className="inspector-action-btn inspector-action-btn--accent"
+            onClick={onEdit}
+          >
+            Edit Clips
+          </button>
+        )}
         <button
           className="inspector-action-btn"
           onClick={() => onToggleKind?.(asset.id, asset.kind === 'raw' ? 'highlight' : 'raw')}

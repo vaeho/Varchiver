@@ -26,6 +26,7 @@ interface Asset {
 interface AssetGridProps {
   tripId: string
   onSelectAsset?: (asset: Asset) => void
+  onEditAsset?: (asset: Asset) => void
   selectedAssetId?: string | null
   refreshKey?: number
 }
@@ -63,11 +64,13 @@ function AssetCard({
   asset,
   selected,
   onSelect,
+  onDoubleClick,
   thumbUrl,
 }: {
   asset: Asset
   selected: boolean
   onSelect: () => void
+  onDoubleClick?: () => void
   thumbUrl: string | null
 }) {
   const isMissing = asset.status === 'missing'
@@ -77,6 +80,7 @@ function AssetCard({
     <div
       className={`asset-card ${selected ? 'asset-card--selected' : ''} ${isMissing ? 'asset-card--missing' : ''}`}
       onClick={onSelect}
+      onDoubleClick={onDoubleClick}
     >
       <div className="asset-card-thumb">
         {thumbUrl ? (
@@ -106,7 +110,7 @@ function AssetCard({
   )
 }
 
-export function AssetGrid({ tripId, onSelectAsset, selectedAssetId, refreshKey }: AssetGridProps) {
+export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId, refreshKey }: AssetGridProps) {
   const [assets, setAssets] = useState<Asset[]>([])
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({})
   const [importing, setImporting] = useState(false)
@@ -235,6 +239,7 @@ export function AssetGrid({ tripId, onSelectAsset, selectedAssetId, refreshKey }
               asset={asset}
               selected={selectedAssetId === asset.id}
               onSelect={() => onSelectAsset?.(asset)}
+              onDoubleClick={() => onEditAsset?.(asset)}
               thumbUrl={thumbnails[asset.id] || null}
             />
           ))}

@@ -1,0 +1,427 @@
+// Clip editor component for trim, split, and clip extraction
+// E3-S3.1: Non-destructive core edits
+
+import { useState, useEffect, useCallback, useRef } from 'react'
+import './ClipEditor.css'
+
+interface Asset {
+  id: string
+  tripId: string
+  sourcePath: string
+  managedPath: string | null
+  storageMode: string
+  durationMs: number
+  width: number
+  height: number
+  fps: number
+  codec: string
+  status: string
+  proxyPath: string | null
+  proxyStatus: string
+}
+
+interface Clip {
+  id: string
+  assetId: string
+  startMs: number
+  endMs: number
+  audioMode: string
+  cropRegion: string | null
+  zoomPreset: string | null
+  createdAt: string
+}
+
+interface ClipEditorProps {
+  asset: Asset
+  onBack: () => void
+  onClipsChanged?: () => void
+}
+
+function formatTime(ms: number): string {
+  if (ms < 0) ms = 0
+  const totalSec = ms / 1000
+  const min = Math.floor(totalSec / 60)
+  const sec = totalSec % 60
+  return `${min}:${sec.toFixed(1).padStart(4, '0')}`
+}
+
+function parseTime(str: string): number | null {
+  const parts = str.split(':')
+  if (parts.length !== 2) return null
+  const min = parseInt(parts[0], 10)
+  const sec = parseFloat(parts[1])
+  if (isNaN(min) || isNaN(sec)) return null
+  return (min * 60 + sec) * 1000
+}
+
+function Timeline({
+  durationMs,
+  startMs,
+  endMs,
+  playheadMs,
+  onChangeStart,
+  onChangeEnd,
+  onSeek,
+}: {
+  durationMs: number
+  startMs: number
+  endMs: number
+  playheadMs: number
+  onChangeStart: (ms: number) => void
+  onChangeEnd: (ms: number) => void
+  onSeek: (ms: number) => void
+}) {
+  const trackRef = useRef<HTMLDivElement>(null)
+  const dragging = useRef<'start' | 'end' | null>(null)
+
+  const msToPercent = (ms: number) => (durationMs > 0 ? (ms / durationMs) * 100 : 0)
+
+  const handleMouseDown = (which: 'start' | 'end') => (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    dragging.current = which
+
+    const onMove = (me: MouseEvent) => {
+      if (!trackRef.current || !dragging.current) return
+      const rect = trackRef.current.getBoundingClientRect()
+      const pct = Math.max(0, Math.min(1, (me.clientX - rect.left) / rect.width))
+      const ms = pct * durationMs
+      if (dragging.current === 'start') {
+        onChangeStart(Math.min(ms, endMs - 100))
+      } else {
+        onChangeEnd(Math.max(ms, startMs + 100))
+      }
+    }
+
+    const onUp = () => {
+      dragging.current = null
+      document.removeEventListener('mousemove', onMove)
+      document.removeEventListener('mouseup', onUp)
+    }
+
+    document.addEventListener('mousemove', onMove)
+    document.addEventListener('mouseup', onUp)
+  }
+
+  const handleTrackClick = (e: React.MouseEvent) => {
+    if (!trackRef.current) return
+    const rect = trackRef.current.getBoundingClientRect()
+    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+    onSeek(pct * durationMs)
+  }
+
+  return (
+    <div className="clip-timeline-container">
+      <div className="clip-timeline" ref={trackRef} onClick={handleTrackClick}>
+        <div
+          className="clip-timeline-fill"
+          style={{
+            left: `${msToPercent(startMs)}%`,
+            width: `${msToPercent(endMs - startMs)}%`,
+          }}
+        />
+        <div
+          className="clip-timeline-playhead"
+          style={{ left: `${msToPercent(playheadMs)}%` }}
+        />
+        <div
+          className="clip-timeline-handle clip-timeline-handle--start"
+          style={{ left: `${msToPercent(startMs)}%` }}
+          onMouseDown={handleMouseDown('start')}
+        />
+        <div
+          className="clip-timeline-handle clip-timeline-handle--end"
+          style={{ left: `calc(${msToPercent(endMs)}% - 8px)` }}
+          onMouseDown={handleMouseDown('end')}
+        />
+      </div>
+      <div className="clip-timeline-time">
+        <span>{formatTime(0)}</span>
+        <span>{formatTime(durationMs)}</span>
+      </div>
+    </div>
+  )
+}
+
+export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
+  const [clips, setClips] = useState<Clip[]>([])
+  const [selectedClipId, setSelectedClipId] = useState<string | null>(null)
+  const [trimStart, setTrimStart] = useState(0)
+  const [trimEnd, setTrimEnd] = useState(asset.durationMs)
+  const [playheadMs, setPlayheadMs] = useState(0)
+  const [audioMode, setAudioMode] = useState<'inherit' | 'mute'>('inherit')
+  const [videoSrc, setVideoSrc] = useState<string | null>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+
+  const loadClips = useCallback(async () => {
+    const result = (await window.electron.listClips(asset.id)) as Clip[]
+    setClips(result)
+  }, [asset.id])
+
+  useEffect(() => {
+    loadClips()
+  }, [loadClips])
+
+  // Resolve video source (prefer proxy for preview)
+  useEffect(() => {
+    const resolveSource = async () => {
+      // Try proxy first
+      if (asset.proxyStatus === 'ready' && asset.proxyPath) {
+        setVideoSrc(`file://${asset.proxyPath}`)
+        return
+      }
+
+      // Request proxy generation if not started
+      if (asset.proxyStatus === 'none' && asset.status !== 'missing') {
+        window.electron.generateProxy(asset.id).then((res) => {
+          if (res.success && res.path) {
+            setVideoSrc(`file://${res.path}`)
+          }
+        })
+      }
+
+      // Fall back to source
+      const effectivePath =
+        asset.storageMode === 'managed_copy' && asset.managedPath
+          ? asset.managedPath
+          : asset.sourcePath
+      setVideoSrc(`file://${effectivePath}`)
+    }
+    resolveSource()
+  }, [asset])
+
+  // Reset trim bounds when asset changes
+  useEffect(() => {
+    setTrimStart(0)
+    setTrimEnd(asset.durationMs)
+    setPlayheadMs(0)
+    setSelectedClipId(null)
+    setAudioMode('inherit')
+  }, [asset.id, asset.durationMs])
+
+  // When selecting a clip, load its trim range
+  useEffect(() => {
+    if (selectedClipId) {
+      const clip = clips.find((c) => c.id === selectedClipId)
+      if (clip) {
+        setTrimStart(clip.startMs)
+        setTrimEnd(clip.endMs)
+        setAudioMode(clip.audioMode === 'mute' ? 'mute' : 'inherit')
+      }
+    }
+  }, [selectedClipId, clips])
+
+  const handleSeek = (ms: number) => {
+    setPlayheadMs(ms)
+    if (videoRef.current) {
+      videoRef.current.currentTime = ms / 1000
+    }
+  }
+
+  const handleCreateClip = async () => {
+    await window.electron.createClip({
+      assetId: asset.id,
+      startMs: trimStart,
+      endMs: trimEnd,
+      audioMode,
+    })
+    loadClips()
+    onClipsChanged?.()
+  }
+
+  const handleSplit = async () => {
+    const cutPoint = playheadMs
+    if (cutPoint <= trimStart || cutPoint >= trimEnd) return
+    await window.electron.splitClip(asset.id, cutPoint, trimStart, trimEnd)
+    loadClips()
+    onClipsChanged?.()
+  }
+
+  const handleDeleteClip = async (clipId: string) => {
+    await window.electron.deleteClip(clipId)
+    if (selectedClipId === clipId) {
+      setSelectedClipId(null)
+      setTrimStart(0)
+      setTrimEnd(asset.durationMs)
+    }
+    loadClips()
+    onClipsChanged?.()
+  }
+
+  const handleUpdateClip = async () => {
+    if (!selectedClipId) return
+    await window.electron.updateClip(selectedClipId, {
+      startMs: trimStart,
+      endMs: trimEnd,
+      audioMode,
+    })
+    loadClips()
+    onClipsChanged?.()
+  }
+
+  const canSplit = playheadMs > trimStart + 100 && playheadMs < trimEnd - 100
+
+  const fileName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || ''
+
+  return (
+    <div className="clip-editor">
+      <div className="clip-editor-header">
+        <span className="clip-editor-title" title={fileName}>{fileName}</span>
+        <button className="clip-editor-back" onClick={onBack}>
+          Back to Grid
+        </button>
+      </div>
+
+      <div className="clip-editor-preview">
+        {videoSrc && asset.status !== 'missing' ? (
+          <video
+            ref={videoRef}
+            src={videoSrc}
+            onTimeUpdate={() => {
+              if (videoRef.current) {
+                setPlayheadMs(videoRef.current.currentTime * 1000)
+              }
+            }}
+            controls
+          />
+        ) : (
+          <div className="clip-editor-no-preview">
+            <span style={{ fontSize: 32 }}>{'\u26A0'}</span>
+            <span>{asset.status === 'missing' ? 'Source file missing' : 'Loading preview...'}</span>
+          </div>
+        )}
+      </div>
+
+      <Timeline
+        durationMs={asset.durationMs}
+        startMs={trimStart}
+        endMs={trimEnd}
+        playheadMs={playheadMs}
+        onChangeStart={setTrimStart}
+        onChangeEnd={setTrimEnd}
+        onSeek={handleSeek}
+      />
+
+      <div className="clip-editor-time-inputs">
+        <div className="clip-time-field">
+          <label>In</label>
+          <input
+            value={formatTime(trimStart)}
+            onChange={(e) => {
+              const ms = parseTime(e.target.value)
+              if (ms !== null && ms >= 0 && ms < trimEnd) setTrimStart(ms)
+            }}
+            onBlur={(e) => {
+              const ms = parseTime(e.target.value)
+              if (ms !== null && ms >= 0 && ms < trimEnd) setTrimStart(ms)
+            }}
+          />
+        </div>
+        <span className="clip-time-separator">{'\u2192'}</span>
+        <div className="clip-time-field">
+          <label>Out</label>
+          <input
+            value={formatTime(trimEnd)}
+            onChange={(e) => {
+              const ms = parseTime(e.target.value)
+              if (ms !== null && ms > trimStart && ms <= asset.durationMs) setTrimEnd(ms)
+            }}
+            onBlur={(e) => {
+              const ms = parseTime(e.target.value)
+              if (ms !== null && ms > trimStart && ms <= asset.durationMs) setTrimEnd(ms)
+            }}
+          />
+        </div>
+        <span className="clip-time-duration">
+          {formatTime(trimEnd - trimStart)}
+        </span>
+      </div>
+
+      <div className="clip-audio-toggle">
+        <span className="clip-audio-label">Audio:</span>
+        <select
+          className="clip-audio-select"
+          value={audioMode}
+          onChange={(e) => setAudioMode(e.target.value as 'inherit' | 'mute')}
+        >
+          <option value="inherit">Keep Original</option>
+          <option value="mute">Mute</option>
+        </select>
+      </div>
+
+      <div className="clip-editor-controls">
+        {selectedClipId ? (
+          <>
+            <button className="clip-ctrl-btn clip-ctrl-btn--accent" onClick={handleUpdateClip}>
+              Update Clip
+            </button>
+            <button
+              className="clip-ctrl-btn"
+              onClick={() => {
+                setSelectedClipId(null)
+                setTrimStart(0)
+                setTrimEnd(asset.durationMs)
+                setAudioMode('inherit')
+              }}
+            >
+              Deselect
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="clip-ctrl-btn clip-ctrl-btn--accent" onClick={handleCreateClip}>
+              Create Clip
+            </button>
+            <button
+              className="clip-ctrl-btn"
+              onClick={handleSplit}
+              disabled={!canSplit}
+              title={canSplit ? 'Split at playhead position' : 'Move playhead to a split point'}
+            >
+              Split at Playhead
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className="clip-list">
+        <div className="clip-list-title">
+          Clips ({clips.length})
+        </div>
+        {clips.length === 0 ? (
+          <div className="clip-list-empty">No clips created yet</div>
+        ) : (
+          clips.map((clip) => (
+            <div
+              key={clip.id}
+              className={`clip-list-item ${selectedClipId === clip.id ? 'clip-list-item--selected' : ''}`}
+              onClick={() => setSelectedClipId(clip.id === selectedClipId ? null : clip.id)}
+            >
+              <div className="clip-list-item-info">
+                <span className="clip-list-item-range">
+                  {formatTime(clip.startMs)} {'\u2192'} {formatTime(clip.endMs)}
+                </span>
+                <span className="clip-list-item-duration">
+                  {formatTime(clip.endMs - clip.startMs)}
+                  {clip.audioMode === 'mute' ? ' \u00B7 Muted' : ''}
+                </span>
+              </div>
+              <div className="clip-list-item-actions">
+                <button
+                  className="clip-list-item-btn clip-list-item-btn--danger"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleDeleteClip(clip.id)
+                  }}
+                  title="Delete clip"
+                >
+                  {'\u2715'}
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
