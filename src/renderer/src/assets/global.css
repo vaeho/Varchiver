@@ -1,4 +1,5 @@
-/* Global reset and base styles - will be replaced by design token system */
+/* Global reset and token-based base styles */
+/* E1-S1.3-T01/T02: Design token foundation */
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -11,99 +12,56 @@ html, body, #root {
   width: 100%;
   overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  background: #0a0a0c;
-  color: #e0e0e4;
+  background: var(--color-bg-app);
+  color: var(--color-text-primary);
+  transition: background 300ms cubic-bezier(0.4, 0, 0.2, 1),
+              color 300ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.app {
-  height: 100%;
-  width: 100%;
+/* Selection */
+::selection {
+  background: var(--color-accent-subtle);
+  color: var(--color-text-primary);
 }
 
-.app-shell {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+/* Focus ring */
+:focus-visible {
+  outline: 2px solid var(--color-accent-default);
+  outline-offset: 2px;
 }
 
-.titlebar-drag {
-  height: 38px;
-  -webkit-app-region: drag;
-  flex-shrink: 0;
-}
+/* Common utility classes */
+.text-primary { color: var(--color-text-primary); }
+.text-secondary { color: var(--color-text-secondary); }
+.text-tertiary { color: var(--color-text-tertiary); }
+.text-accent { color: var(--color-accent-text); }
+.text-success { color: var(--color-status-success); }
+.text-warning { color: var(--color-status-warning); }
+.text-error { color: var(--color-status-error); }
 
-.panels {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  gap: 1px;
-  background: #1a1a1e;
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  background: #0f0f12;
-  overflow: hidden;
-}
-
-.panel-library {
-  width: 260px;
-  min-width: 200px;
-  flex-shrink: 0;
-}
-
-.panel-canvas {
-  flex: 1;
-  min-width: 400px;
-}
-
-.panel-inspector {
-  width: 280px;
-  min-width: 220px;
-  flex-shrink: 0;
-}
-
-.panel-header {
-  padding: 12px 16px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #6b6b74;
-  border-bottom: 1px solid #1a1a1e;
-  flex-shrink: 0;
-}
-
-.panel-content {
-  flex: 1;
-  padding: 16px;
-  overflow-y: auto;
-}
-
-.placeholder-text {
-  color: #4a4a52;
-  font-size: 13px;
-}
-
+/* Status card (bootstrap health check display) */
 .status-card {
   max-width: 400px;
   margin: 40px auto;
   padding: 32px;
-  background: #14141a;
-  border: 1px solid #1e1e26;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
+  transition: background 300ms cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 300ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .app-title {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
-  color: #f0f0f4;
+  color: var(--color-text-primary);
   margin-bottom: 24px;
   letter-spacing: -0.02em;
 }
@@ -113,7 +71,7 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid #1a1a1e;
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .status-section:last-child {
@@ -122,19 +80,29 @@ body {
 
 .status-label {
   font-size: 13px;
-  color: #8a8a94;
+  color: var(--color-text-secondary);
 }
 
 .status-value {
   font-size: 13px;
-  font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
-  color: #c0c0c8;
+  font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  color: var(--color-text-secondary);
 }
 
 .status-ok {
-  color: #4ade80;
+  color: var(--color-status-success);
 }
 
 .status-pending {
-  color: #facc15;
+  color: var(--color-status-warning);
+}
+
+.status-error {
+  color: var(--color-status-error);
+}
+
+.placeholder-text {
+  color: var(--color-text-tertiary);
+  font-size: 13px;
+  padding: 16px;
 }

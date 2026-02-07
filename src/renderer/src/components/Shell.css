@@ -1,0 +1,150 @@
+/* Shell layout styles - uses CSS custom properties from theme */
+/* E1-S1.3-T03 + T04: Three-pane shell with animation guidelines */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  background: var(--color-bg-app);
+  color: var(--color-text-primary);
+  overflow: hidden;
+}
+
+/* Titlebar */
+.shell-titlebar {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+}
+
+.shell-titlebar-drag {
+  position: absolute;
+  inset: 0;
+  -webkit-app-region: drag;
+}
+
+.shell-titlebar-actions {
+  position: relative;
+  z-index: 11;
+  -webkit-app-region: no-drag;
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.shell-theme-toggle {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--color-text-tertiary);
+  transition: background 200ms cubic-bezier(0.25, 0.1, 0.25, 1),
+              color 200ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.shell-theme-toggle:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-secondary);
+}
+
+/* Panels container */
+.shell-panels {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+}
+
+/* Individual panel */
+.shell-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-panel-bg);
+  overflow: hidden;
+}
+
+.shell-panel--library,
+.shell-panel--inspector {
+  flex-shrink: 0;
+}
+
+.shell-panel--canvas {
+  flex: 1;
+  min-width: 400px;
+  border-left: 1px solid var(--color-panel-divider);
+  border-right: 1px solid var(--color-panel-divider);
+}
+
+.shell-panel-header {
+  padding: 12px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-panel-header);
+  border-bottom: 1px solid var(--color-panel-divider);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.shell-panel-content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0;
+}
+
+/* Scrollbar styling */
+.shell-panel-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.shell-panel-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.shell-panel-content::-webkit-scrollbar-thumb {
+  background: var(--color-border-subtle);
+  border-radius: 3px;
+}
+
+.shell-panel-content::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-default);
+}
+
+/* Resize handles */
+.shell-resize-handle {
+  width: 4px;
+  cursor: col-resize;
+  background: transparent;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 5;
+  transition: background 150ms ease;
+}
+
+.shell-resize-handle:hover,
+.shell-resize-handle:active {
+  background: var(--color-accent-default);
+}
+
+.shell-resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  left: -4px;
+}
