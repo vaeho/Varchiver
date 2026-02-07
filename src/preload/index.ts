@@ -62,6 +62,51 @@ const api = {
   updateAssetKind: (id: string, kind: 'raw' | 'highlight'): Promise<unknown> =>
     ipcRenderer.invoke(IPC_CHANNELS.ASSET_UPDATE_KIND, id, kind),
 
+  // Clips
+  createClip: (input: {
+    assetId: string
+    startMs: number
+    endMs: number
+    audioMode?: string
+    cropRegion?: string
+    zoomPreset?: string
+  }): Promise<unknown> => ipcRenderer.invoke(IPC_CHANNELS.CLIP_CREATE, input),
+  listClips: (assetId: string): Promise<unknown[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CLIP_LIST, assetId),
+  getClip: (id: string): Promise<unknown> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CLIP_GET, id),
+  updateClip: (id: string, values: Record<string, unknown>): Promise<unknown> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CLIP_UPDATE, id, values),
+  deleteClip: (id: string): Promise<{ success: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CLIP_DELETE, id),
+  splitClip: (
+    assetId: string,
+    cutPointMs: number,
+    startMs: number,
+    endMs: number
+  ): Promise<{ clip1: unknown; clip2: unknown }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CLIP_SPLIT, assetId, cutPointMs, startMs, endMs),
+
+  // Sequences
+  createSequence: (tripId: string, name: string): Promise<unknown> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_CREATE, tripId, name),
+  listSequences: (tripId: string): Promise<unknown[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_LIST, tripId),
+  getSequence: (id: string): Promise<unknown> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_GET, id),
+  updateSequence: (id: string, name: string): Promise<unknown> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_UPDATE, id, name),
+  deleteSequence: (id: string): Promise<{ success: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_DELETE, id),
+  getSequenceItems: (sequenceId: string): Promise<unknown[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_ITEMS, sequenceId),
+  addClipToSequence: (sequenceId: string, clipId: string): Promise<unknown> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_ADD_CLIP, sequenceId, clipId),
+  removeSequenceItem: (itemId: string): Promise<{ success: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_REMOVE_ITEM, itemId),
+  reorderSequence: (sequenceId: string, clipIds: string[]): Promise<{ success: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_REORDER, sequenceId, clipIds),
+
   // Thumbnails
   generateThumbnail: (
     assetId: string

@@ -5,6 +5,8 @@
 // E2-S2.1: Import handlers
 // E2-S2.2: Thumbnail and proxy handlers
 // E2-S2.3: Integrity handlers
+// E3-S3.1: Clip editing handlers
+// E3-S3.2: Sequence handlers
 
 import { ipcMain, app, BrowserWindow } from 'electron'
 import { IPC_CHANNELS, type AppInfo } from '../shared/types'
@@ -29,6 +31,26 @@ import {
   updateProxyStatus,
 } from './db/assets'
 import { generateProxy } from './ffmpeg/proxy'
+import {
+  createClip,
+  listClipsByAsset,
+  getClip,
+  updateClip,
+  deleteClip,
+  splitAtPoint,
+  type CreateClipInput,
+} from './db/clips'
+import {
+  createSequence,
+  listSequencesByTrip,
+  getSequence,
+  updateSequence,
+  deleteSequence,
+  getSequenceItems,
+  addClipToSequence,
+  removeSequenceItem,
+  reorderSequenceItems,
+} from './db/sequences'
 import { showImportDialog, importFiles } from './import/service'
 import { checkTripIntegrity, relinkAssetFile } from './import/integrity'
 import { join, extname } from 'path'
@@ -165,6 +187,103 @@ export function registerIpcHandlers(): void {
     const thumbPath = join(getThumbnailsPath(), `${assetId}.jpg`)
     return existsSync(thumbPath) ? thumbPath : null
   })
+
+  // Clips
+  ipcMain.handle(
+    IPC_CHANNELS.CLIP_CREATE,
+    (_event, input: CreateClipInput) => {
+      return createClip(input)
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.CLIP_LIST, (_event, assetId: string) => {
+    return listClipsByAsset(assetId)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.CLIP_GET, (_event, id: string) => {
+    return getClip(id)
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.CLIP_UPDATE,
+    (_event, id: string, values: Record<string, unknown>) => {
+      return updateClip(id, values)
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.CLIP_DELETE, (_event, id: string) => {
+    deleteClip(id)
+    return { success: true }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.CLIP_SPLIT,
+    (
+      _event,
+      assetId: string,
+      cutPointMs: number,
+      startMs: number,
+      endMs: number
+    ) => {
+      const [clip1, clip2] = splitAtPoint(assetId, cutPointMs, startMs, endMs)
+      return { clip1, clip2 }
+    }
+  )
+
+  // Sequences
+  ipcMain.handle(
+    IPC_CHANNELS.SEQUENCE_CREATE,
+    (_event, tripId: string, name: string) => {
+      return createSequence(tripId, name)
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.SEQUENCE_LIST, (_event, tripId: string) => {
+    return listSequencesByTrip(tripId)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.SEQUENCE_GET, (_event, id: string) => {
+    return getSequence(id)
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.SEQUENCE_UPDATE,
+    (_event, id: string, name: string) => {
+      return updateSequence(id, name)
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.SEQUENCE_DELETE, (_event, id: string) => {
+    deleteSequence(id)
+    return { success: true }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.SEQUENCE_ITEMS, (_event, sequenceId: string) => {
+    return getSequenceItems(sequenceId)
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.SEQUENCE_ADD_CLIP,
+    (_event, sequenceId: string, clipId: string) => {
+      return addClipToSequence(sequenceId, clipId)
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.SEQUENCE_REMOVE_ITEM,
+    (_event, itemId: string) => {
+      removeSequenceItem(itemId)
+      return { success: true }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.SEQUENCE_REORDER,
+    (_event, sequenceId: string, clipIds: string[]) => {
+      reorderSequenceItems(sequenceId, clipIds)
+      return { success: true }
+    }
+  )
 
   // Proxy generation (lazy, on first preview)
   ipcMain.handle(IPC_CHANNELS.PROXY_GENERATE, async (_event, assetId: string) => {

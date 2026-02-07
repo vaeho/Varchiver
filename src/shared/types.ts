@@ -73,6 +73,23 @@ export const IPC_CHANNELS = {
   // Thumbnails
   THUMBNAIL_GENERATE: 'thumbnail:generate',
   THUMBNAIL_GET_PATH: 'thumbnail:getPath',
+  // Clips
+  CLIP_CREATE: 'clip:create',
+  CLIP_LIST: 'clip:list',
+  CLIP_GET: 'clip:get',
+  CLIP_UPDATE: 'clip:update',
+  CLIP_DELETE: 'clip:delete',
+  CLIP_SPLIT: 'clip:split',
+  // Sequences
+  SEQUENCE_CREATE: 'sequence:create',
+  SEQUENCE_LIST: 'sequence:list',
+  SEQUENCE_GET: 'sequence:get',
+  SEQUENCE_UPDATE: 'sequence:update',
+  SEQUENCE_DELETE: 'sequence:delete',
+  SEQUENCE_ITEMS: 'sequence:items',
+  SEQUENCE_ADD_CLIP: 'sequence:addClip',
+  SEQUENCE_REMOVE_ITEM: 'sequence:removeItem',
+  SEQUENCE_REORDER: 'sequence:reorder',
   // Proxy
   PROXY_GENERATE: 'proxy:generate',
   PROXY_GET_PATH: 'proxy:getPath',
