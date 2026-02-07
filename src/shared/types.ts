@@ -1,0 +1,67 @@
+// Shared types between main and renderer processes
+
+export interface AppInfo {
+  name: string
+  version: string
+  dataPath: string
+  platform: NodeJS.Platform
+}
+
+// Worker RPC contract types
+export type WorkerStatus = 'idle' | 'busy' | 'error'
+
+export interface WorkerHealthResponse {
+  status: WorkerStatus
+  uptime: number
+  timestamp: number
+}
+
+export interface RpcRequest<T = unknown> {
+  id: string
+  method: string
+  params?: T
+}
+
+export interface RpcResponse<T = unknown> {
+  id: string
+  result?: T
+  error?: RpcError
+}
+
+export interface RpcError {
+  code: number
+  message: string
+  data?: unknown
+}
+
+// FFprobe metadata types
+export interface MediaMetadata {
+  filePath: string
+  duration: number
+  width: number
+  height: number
+  fps: number
+  codec: string
+  audioCodec: string | null
+  bitrate: number
+  fileSize: number
+  creationTime: string | null
+}
+
+// IPC channel definitions
+export const IPC_CHANNELS = {
+  APP_INFO: 'app:info',
+  DB_READY: 'db:ready',
+  WORKER_HEALTH: 'worker:health',
+  FFPROBE_METADATA: 'ffprobe:metadata',
+  SETTINGS_GET: 'settings:get',
+  SETTINGS_SET: 'settings:set',
+  TRIP_LIST: 'trip:list',
+  TRIP_CREATE: 'trip:create',
+  TRIP_UPDATE: 'trip:update',
+  TRIP_DELETE: 'trip:delete',
+  THEME_GET: 'theme:get',
+  THEME_SET: 'theme:set',
+} as const
+
+export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
