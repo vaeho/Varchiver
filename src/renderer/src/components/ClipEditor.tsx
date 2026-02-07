@@ -157,6 +157,7 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
   const [cropW, setCropW] = useState(0)
   const [cropH, setCropH] = useState(0)
   const [videoSrc, setVideoSrc] = useState<string | null>(null)
+  const [proxyGenerating, setProxyGenerating] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
 
   const loadClips = useCallback(async () => {
@@ -168,32 +169,33 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
     loadClips()
   }, [loadClips])
 
-  // Resolve video source (prefer proxy for preview)
+  // Resolve video source (proxy-first, never load raw 4K directly)
   useEffect(() => {
+    let cancelled = false
+
     const resolveSource = async () => {
-      // Try proxy first
+      // Proxy already ready
       if (asset.proxyStatus === 'ready' && asset.proxyPath) {
         setVideoSrc(`file://${asset.proxyPath}`)
+        setProxyGenerating(false)
         return
       }
 
-      // Request proxy generation if not started
-      if (asset.proxyStatus === 'none' && asset.status !== 'missing') {
-        window.electron.generateProxy(asset.id).then((res) => {
-          if (res.success && res.path) {
-            setVideoSrc(`file://${res.path}`)
-          }
-        })
+      // Generate proxy (show loading state, don't fall back to source)
+      if (asset.status !== 'missing') {
+        setProxyGenerating(true)
+        setVideoSrc(null)
+        const res = await window.electron.generateProxy(asset.id)
+        if (cancelled) return
+        if (res.success && res.path) {
+          setVideoSrc(`file://${res.path}`)
+        }
+        setProxyGenerating(false)
       }
-
-      // Fall back to source
-      const effectivePath =
-        asset.storageMode === 'managed_copy' && asset.managedPath
-          ? asset.managedPath
-          : asset.sourcePath
-      setVideoSrc(`file://${effectivePath}`)
     }
     resolveSource()
+
+    return () => { cancelled = true }
   }, [asset])
 
   // Reset trim bounds when asset changes
@@ -313,7 +315,7 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
       </div>
 
       <div className="clip-editor-preview">
-        {videoSrc && asset.status !== 'missing' ? (
+        {videoSrc ? (
           <video
             ref={videoRef}
             src={videoSrc}
@@ -326,8 +328,23 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
           />
         ) : (
           <div className="clip-editor-no-preview">
-            <span style={{ fontSize: 32 }}>{'\u26A0'}</span>
-            <span>{asset.status === 'missing' ? 'Source file missing' : 'Loading preview...'}</span>
+            {asset.status === 'missing' ? (
+              <>
+                <span style={{ fontSize: 32 }}>{'\u26A0'}</span>
+                <span>Source file missing</span>
+              </>
+            ) : proxyGenerating ? (
+              <>
+                <span style={{ fontSize: 32 }}>{'\u23F3'}</span>
+                <span>Generating preview...</span>
+                <span style={{ fontSize: 11, opacity: 0.5 }}>This may take a minute for large files</span>
+              </>
+            ) : (
+              <>
+                <span style={{ fontSize: 32 }}>{'\u26A0'}</span>
+                <span>Loading preview...</span>
+              </>
+            )}
           </div>
         )}
       </div>
