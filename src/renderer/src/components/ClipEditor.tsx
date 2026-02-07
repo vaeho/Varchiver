@@ -87,9 +87,13 @@ function Timeline({
       const pct = Math.max(0, Math.min(1, (me.clientX - rect.left) / rect.width))
       const ms = pct * durationMs
       if (dragging.current === 'start') {
-        onChangeStart(Math.min(ms, endMs - 100))
+        const clamped = Math.min(ms, endMs - 100)
+        onChangeStart(clamped)
+        onSeek(clamped)
       } else {
-        onChangeEnd(Math.max(ms, startMs + 100))
+        const clamped = Math.max(ms, startMs + 100)
+        onChangeEnd(clamped)
+        onSeek(clamped)
       }
     }
 
