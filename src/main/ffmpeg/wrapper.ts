@@ -33,6 +33,27 @@ function getBinaryPath(name: 'ffprobe' | 'ffmpeg'): string {
     return devPath
   }
 
+  // Try npm static packages (ffmpeg-static / ffprobe-static)
+  try {
+    if (name === 'ffmpeg') {
+      // ffmpeg-static exports the binary path as a string
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const staticPath = require('ffmpeg-static') as string
+      if (staticPath && existsSync(staticPath)) {
+        return staticPath
+      }
+    } else {
+      // ffprobe-static exports { path: string }
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const staticModule = require('ffprobe-static') as { path: string }
+      if (staticModule?.path && existsSync(staticModule.path)) {
+        return staticModule.path
+      }
+    }
+  } catch {
+    // Package not installed or not accessible
+  }
+
   // Fallback to system PATH
   return name
 }

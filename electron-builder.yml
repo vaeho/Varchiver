@@ -8,6 +8,8 @@ files:
   - "!node_modules/**/*"
 asarUnpack:
   - "**/*.node"
+  - "**/ffmpeg-static/**"
+  - "**/ffprobe-static/**"
 publish:
   provider: github
   owner: vakho
