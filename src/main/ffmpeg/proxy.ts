@@ -107,8 +107,9 @@ function doGenerateProxy(
     args.push(
       '-hwaccel', 'videotoolbox',
       '-i', sourcePath,
-      '-vf', 'scale=-2:720',
+      '-vf', 'scale=-2:720,format=nv12',
       '-c:v', 'h264_videotoolbox',
+      '-pix_fmt', 'yuv420p',
       '-b:v', '2M',
       '-g', '30',          // keyframe every 30 frames for reliable seeking
       '-c:a', 'aac',
