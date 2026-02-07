@@ -86,6 +86,17 @@ export function updateAssetStatus(
   db.update(assets).set({ status }).where(eq(assets.id, id)).run()
 }
 
+export function updateProxyStatus(
+  id: string,
+  proxyStatus: 'none' | 'generating' | 'ready' | 'error',
+  proxyPath?: string | null
+): void {
+  const db = getDatabase()
+  const values: Record<string, unknown> = { proxyStatus }
+  if (proxyPath !== undefined) values.proxyPath = proxyPath
+  db.update(assets).set(values).where(eq(assets.id, id)).run()
+}
+
 export function relinkAsset(id: string, newSourcePath: string): AssetRow | undefined {
   const db = getDatabase()
   db.update(assets)

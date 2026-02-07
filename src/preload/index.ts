@@ -70,6 +70,14 @@ const api = {
   getThumbnailPath: (assetId: string): Promise<string | null> =>
     ipcRenderer.invoke(IPC_CHANNELS.THUMBNAIL_GET_PATH, assetId),
 
+  // Proxy
+  generateProxy: (
+    assetId: string
+  ): Promise<{ success: boolean; path?: string; error?: string }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROXY_GENERATE, assetId),
+  getProxyPath: (assetId: string): Promise<string | null> =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROXY_GET_PATH, assetId),
+
   // Integrity
   checkIntegrity: (
     tripId: string

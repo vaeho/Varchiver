@@ -3,7 +3,7 @@
 // E1-S1.1-T01: Trip CRUD handlers
 // E1-S1.2: Settings handlers
 // E2-S2.1: Import handlers
-// E2-S2.2: Thumbnail handlers
+// E2-S2.2: Thumbnail and proxy handlers
 // E2-S2.3: Integrity handlers
 
 import { ipcMain, app, BrowserWindow } from 'electron'
@@ -26,7 +26,9 @@ import {
   getAsset,
   deleteAsset,
   updateAsset,
+  updateProxyStatus,
 } from './db/assets'
+import { generateProxy } from './ffmpeg/proxy'
 import { showImportDialog, importFiles } from './import/service'
 import { checkTripIntegrity, relinkAssetFile } from './import/integrity'
 import { join, extname } from 'path'
@@ -162,6 +164,46 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.THUMBNAIL_GET_PATH, (_event, assetId: string) => {
     const thumbPath = join(getThumbnailsPath(), `${assetId}.jpg`)
     return existsSync(thumbPath) ? thumbPath : null
+  })
+
+  // Proxy generation (lazy, on first preview)
+  ipcMain.handle(IPC_CHANNELS.PROXY_GENERATE, async (_event, assetId: string) => {
+    const asset = getAsset(assetId)
+    if (!asset) return { success: false, error: 'Asset not found' }
+
+    // Already has proxy
+    if (asset.proxyStatus === 'ready' && asset.proxyPath && existsSync(asset.proxyPath)) {
+      return { success: true, path: asset.proxyPath }
+    }
+
+    const effectivePath =
+      asset.storageMode === 'managed_copy' && asset.managedPath
+        ? asset.managedPath
+        : asset.sourcePath
+
+    if (!existsSync(effectivePath)) {
+      return { success: false, error: 'Source file missing' }
+    }
+
+    updateProxyStatus(assetId, 'generating')
+
+    try {
+      const proxyPath = await generateProxy(effectivePath, assetId)
+      updateProxyStatus(assetId, 'ready', proxyPath)
+      return { success: true, path: proxyPath }
+    } catch (err) {
+      updateProxyStatus(assetId, 'error')
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Proxy generation failed',
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.PROXY_GET_PATH, (_event, assetId: string) => {
+    const asset = getAsset(assetId)
+    if (!asset || asset.proxyStatus !== 'ready' || !asset.proxyPath) return null
+    return existsSync(asset.proxyPath) ? asset.proxyPath : null
   })
 
   // Integrity

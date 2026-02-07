@@ -73,6 +73,9 @@ export const IPC_CHANNELS = {
   // Thumbnails
   THUMBNAIL_GENERATE: 'thumbnail:generate',
   THUMBNAIL_GET_PATH: 'thumbnail:getPath',
+  // Proxy
+  PROXY_GENERATE: 'proxy:generate',
+  PROXY_GET_PATH: 'proxy:getPath',
   // Integrity
   INTEGRITY_CHECK: 'integrity:check',
   INTEGRITY_RELINK: 'integrity:relink',
