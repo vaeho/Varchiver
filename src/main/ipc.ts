@@ -8,6 +8,8 @@
 // E3-S3.1: Clip editing handlers
 // E3-S3.2: Sequence handlers
 // E4-S4.1: Export handlers
+// E5-S5.1: YouTube OAuth handlers
+// E5-S5.2/S5.3: Upload handlers
 
 import { ipcMain, app, BrowserWindow } from 'electron'
 import { IPC_CHANNELS, type AppInfo } from '../shared/types'
@@ -60,6 +62,18 @@ import {
 } from './db/exports'
 import { runExport, type ExportOptions } from './export/service'
 import { PRESETS, isH265Available } from './export/presets'
+import {
+  startOAuthFlow,
+  disconnectAccount,
+  isConnected,
+  configureOAuth,
+} from './youtube/oauth'
+import {
+  createUploadJob,
+  listUploadJobs,
+  runUploadQueue,
+  ensureTripPlaylist,
+} from './youtube/queue'
 import { showImportDialog, importFiles } from './import/service'
 import { checkTripIntegrity, relinkAssetFile } from './import/integrity'
 import { join, extname } from 'path'
@@ -291,6 +305,62 @@ export function registerIpcHandlers(): void {
     (_event, sequenceId: string, clipIds: string[]) => {
       reorderSequenceItems(sequenceId, clipIds)
       return { success: true }
+    }
+  )
+
+  // YouTube OAuth
+  ipcMain.handle(IPC_CHANNELS.YT_CONFIGURE, (_event, clientId: string, clientSecret: string) => {
+    configureOAuth(clientId, clientSecret)
+    return { success: true }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.YT_CONNECT, async () => {
+    try {
+      await startOAuthFlow()
+      return { success: true }
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'OAuth failed' }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.YT_DISCONNECT, async () => {
+    await disconnectAccount()
+    return { success: true }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.YT_STATUS, async () => {
+    return isConnected()
+  })
+
+  // Upload
+  ipcMain.handle(
+    IPC_CHANNELS.UPLOAD_CREATE_JOB,
+    (_event, input: {
+      exportId: string
+      title: string
+      description: string
+      visibility: 'unlisted' | 'private' | 'public'
+    }) => {
+      return createUploadJob(input)
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.UPLOAD_LIST, (_event, tripId: string) => {
+    return listUploadJobs(tripId)
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.UPLOAD_RUN_QUEUE,
+    async (
+      _event,
+      tripId: string,
+      tripName: string,
+      tripDate: string | null
+    ) => {
+      // Auto-create playlist if enabled
+      const playlistId = await ensureTripPlaylist(tripId, tripName, tripDate)
+      // Run the queue
+      return runUploadQueue(tripId, playlistId || undefined)
     }
   )
 

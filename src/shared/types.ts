@@ -90,6 +90,15 @@ export const IPC_CHANNELS = {
   SEQUENCE_ADD_CLIP: 'sequence:addClip',
   SEQUENCE_REMOVE_ITEM: 'sequence:removeItem',
   SEQUENCE_REORDER: 'sequence:reorder',
+  // YouTube OAuth
+  YT_CONNECT: 'yt:connect',
+  YT_DISCONNECT: 'yt:disconnect',
+  YT_STATUS: 'yt:status',
+  YT_CONFIGURE: 'yt:configure',
+  // Upload
+  UPLOAD_CREATE_JOB: 'upload:createJob',
+  UPLOAD_LIST: 'upload:list',
+  UPLOAD_RUN_QUEUE: 'upload:runQueue',
   // Export
   EXPORT_RUN: 'export:run',
   EXPORT_LIST: 'export:list',

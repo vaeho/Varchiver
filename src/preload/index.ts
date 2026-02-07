@@ -107,6 +107,35 @@ const api = {
   reorderSequence: (sequenceId: string, clipIds: string[]): Promise<{ success: boolean }> =>
     ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_REORDER, sequenceId, clipIds),
 
+  // YouTube OAuth
+  ytConfigure: (clientId: string, clientSecret: string): Promise<{ success: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.YT_CONFIGURE, clientId, clientSecret),
+  ytConnect: (): Promise<{ success: boolean; error?: string }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.YT_CONNECT),
+  ytDisconnect: (): Promise<{ success: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.YT_DISCONNECT),
+  ytStatus: (): Promise<{ connected: boolean; email?: string }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.YT_STATUS),
+
+  // Upload
+  createUploadJob: (input: {
+    exportId: string
+    title: string
+    description: string
+    visibility: 'unlisted' | 'private' | 'public'
+  }): Promise<unknown> => ipcRenderer.invoke(IPC_CHANNELS.UPLOAD_CREATE_JOB, input),
+  listUploads: (tripId: string): Promise<unknown[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPLOAD_LIST, tripId),
+  runUploadQueue: (
+    tripId: string,
+    tripName: string,
+    tripDate: string | null
+  ): Promise<{
+    uploaded: { jobId: string; videoId: string; title: string }[]
+    failed: { jobId: string; error: string }[]
+    skipped: { jobId: string; reason: string }[]
+  }> => ipcRenderer.invoke(IPC_CHANNELS.UPLOAD_RUN_QUEUE, tripId, tripName, tripDate),
+
   // Export
   getExportPresets: (): Promise<unknown> =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_PRESETS),
