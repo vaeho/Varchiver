@@ -73,6 +73,53 @@
   gap: 8px;
 }
 
+.clip-preview-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--color-panel-divider);
+  flex-shrink: 0;
+}
+
+.clip-preview-slider {
+  flex: 1;
+  min-width: 140px;
+  accent-color: var(--color-accent-default);
+}
+
+.clip-preview-time {
+  min-width: 108px;
+  font-size: 11px;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  color: var(--color-text-secondary);
+  text-align: right;
+}
+
+.clip-timeline-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 16px 8px;
+  gap: 12px;
+}
+
+.clip-inline-time-inputs {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.clip-preview-play-btn {
+  width: 42px;
+  min-width: 42px;
+  max-width: 42px;
+  padding: 6px 0;
+  font-size: 16px;
+  line-height: 1;
+  text-align: center;
+}
+
 .clip-preview-retry {
   margin-top: 6px;
   padding: 5px 10px;
@@ -210,15 +257,6 @@
   color: var(--color-text-tertiary);
   align-self: flex-end;
   padding-bottom: 6px;
-}
-
-.clip-time-duration {
-  font-size: 11px;
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  color: var(--color-text-secondary);
-  align-self: flex-end;
-  padding-bottom: 6px;
-  margin-left: auto;
 }
 
 .clip-ctrl-btn {

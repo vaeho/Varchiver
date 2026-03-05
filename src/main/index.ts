@@ -1,9 +1,9 @@
 // Electron main process entry point
 // E1-S1.0-T01: Electron + TypeScript app structure
 
-import { app, BrowserWindow, shell, protocol, net } from 'electron'
+import { app, BrowserWindow, shell, protocol } from 'electron'
+import { existsSync } from 'fs'
 import { join, normalize } from 'path'
-import { pathToFileURL } from 'url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { initDatabase, closeDatabase, recoverStaleJobs } from './db'
 import { registerIpcHandlers } from './ipc'
@@ -12,6 +12,19 @@ import { getAppDataPath } from './paths'
 import { initUpdater } from './updater'
 
 let mainWindow: BrowserWindow | null = null
+
+function resolveMediaLocalPath(url: string): string {
+  const parsed = new URL(url)
+  const rawPath = parsed.host ? `/${parsed.host}${parsed.pathname}` : parsed.pathname
+  let filePath = normalize(decodeURIComponent(rawPath))
+
+  // Windows URLs are encoded as /C:/path, but fs path should be C:/path
+  if (process.platform === 'win32' && /^\/[a-zA-Z]:/.test(filePath)) {
+    filePath = filePath.slice(1)
+  }
+
+  return filePath
+}
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -66,22 +79,19 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 app.whenReady().then(() => {
-  // Handle media-local:// requests by serving local files.
-  // Forward request headers (notably Range) for stable Chromium video playback.
-  protocol.handle('media-local', async (request) => {
+  // Serve media-local:// via Chromium's native file protocol path so media seeking
+  // (range requests, buffering, scrub behavior) works consistently.
+  protocol.registerFileProtocol('media-local', (request, callback) => {
     try {
-      const parsed = new URL(request.url)
-      // Some URL forms may place the leading path segment in host.
-      const rawPath = parsed.host ? `/${parsed.host}${parsed.pathname}` : parsed.pathname
-      const filePath = normalize(decodeURIComponent(rawPath))
-      const fileUrl = pathToFileURL(filePath).toString()
-      return net.fetch(fileUrl, {
-        method: request.method,
-        headers: request.headers,
-      })
+      const filePath = resolveMediaLocalPath(request.url)
+      if (!existsSync(filePath)) {
+        callback({ error: -6 })
+        return
+      }
+      callback({ path: filePath })
     } catch (err) {
       console.error(`[MediaProtocol] Failed to serve media-local request: ${request.url}`, err)
-      return new Response('Media not found', { status: 404 })
+      callback({ error: -2 })
     }
   })
   // Set app user model id for Windows

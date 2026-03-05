@@ -85,11 +85,13 @@ Progress Notes:
 - Assignee: `vaeho`
 
 Task Checklist:
-- [ ] Fix preview seeking so both native video controls and custom timeline seeking work reliably.
-- [ ] Prevent playhead reset while adjusting trim in/out handles and inputs.
-- [ ] Add explicit "jump to in-point" behavior after trim updates so clipped-area review is fast.
-- [ ] Rework split interaction to be intuitive and not surprise users with unintended automatic outcomes.
-- [ ] Add clear clip review affordance so created clips can be previewed before export/upload.
+- [x] Fix preview seeking so both native video controls and custom timeline seeking work reliably.
+- [x] Prevent playhead reset while adjusting trim in/out handles and inputs.
+- [x] Remove confusing "Jump to In" control until a clearer trimmed-playback affordance is designed.
+- [x] Rework split interaction to be intuitive and not surprise users with unintended automatic outcomes.
+- [x] Add clear clip review affordance so created clips can be previewed before export/upload.
+- [x] Move primary "Create Clip" action next to timeline controls.
+- [ ] Redesign crop/zoom/audio controls for clearer editing UX and better discoverability.
 - [x] Move editor back navigation to left side with clearer affordance (arrow + label).
 
 Acceptance Checklist:
@@ -100,6 +102,10 @@ Acceptance Checklist:
 Progress Notes:
 - `2026-03-05` User QA reported seek brokenness, playhead reset friction, and confusing split/back UX.
 - `2026-03-05` Moved clip editor back control to left with arrow label for clearer navigation.
+- `2026-03-05` Reworked `media-local://` handling to serve explicit byte-range responses, reducing seek failures in Chromium preview playback.
+- `2026-03-05` Added clip-editor seek clamping/pending-seek sync, `Jump to In` action, selected-clip split flow, and selected-clip preview playback to improve trim/split predictability.
+- `2026-03-05` Follow-up reliability pass replaced `media-local://` serving with native `registerFileProtocol` path resolution, removed aggressive continuous seek-clamp loop, and added custom preview controls (play/pause, scrubber, +/-5s) to reduce stutter and improve seeking UX.
+- `2026-03-05` Removed confusing jump control, moved `Create Clip` next to timeline, and queued crop/zoom/audio UX redesign as remaining editor UX scope.
 
 ## Story RC1-S5: Library Grid Usability and Scale
 - Story ID: `RC1-S5`
@@ -114,7 +120,7 @@ Task Checklist:
 - [x] Add trip editing support from Library (rename/date updates).
 - [x] Fix selected-card outline so selection remains visible while hovered.
 - [x] Prevent duplicate imports of the same source into the same trip (dedupe or confirm dialog).
-- [ ] Fix grid overflow so thumbnails keep aspect ratio and content scrolls instead of compressing.
+- [x] Fix grid overflow so thumbnails keep aspect ratio and content scrolls instead of compressing.
 
 Acceptance Checklist:
 - [ ] Users can select and manage multiple assets without visual ambiguity.
