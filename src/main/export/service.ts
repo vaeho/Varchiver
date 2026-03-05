@@ -36,6 +36,7 @@ export interface ExportResult {
  */
 function buildFilters(clip: ClipRow, sourceWidth: number, sourceHeight: number): string[] {
   const filters: string[] = []
+  let hasCropRegion = false
 
   // Crop
   if (clip.cropRegion) {
@@ -43,20 +44,24 @@ function buildFilters(clip: ClipRow, sourceWidth: number, sourceHeight: number):
       const crop = JSON.parse(clip.cropRegion)
       if (crop.x != null && crop.y != null && crop.width && crop.height) {
         filters.push(`crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}`)
+        hasCropRegion = true
       }
     } catch { /* ignore invalid JSON */ }
   }
 
-  // Zoom
-  if (clip.zoomPreset && clip.zoomPreset !== 'none') {
+  // Legacy zoom-only clips: emulate zoom via centered crop when no explicit crop region exists.
+  if (!hasCropRegion && clip.zoomPreset && clip.zoomPreset !== 'none') {
     let scale = 1.0
     if (clip.zoomPreset === '1.5x') scale = 1.5
     else if (clip.zoomPreset === '2x') scale = 2.0
 
     if (scale > 1.0) {
-      const w = Math.round(sourceWidth * scale)
-      const h = Math.round(sourceHeight * scale)
-      filters.push(`scale=${w}:${h}`)
+      const cropWidth = Math.round(sourceWidth / scale)
+      const cropHeight = Math.round(sourceHeight / scale)
+      const cropX = Math.round((sourceWidth - cropWidth) / 2)
+      const cropY = Math.round((sourceHeight - cropHeight) / 2)
+      filters.push(`crop=${cropWidth}:${cropHeight}:${cropX}:${cropY}`)
+      filters.push(`scale=${sourceWidth}:${sourceHeight}`)
     }
   }
 

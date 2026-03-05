@@ -81,7 +81,7 @@ Progress Notes:
 - Story ID: `RC1-S4`
 - Status: `IN_PROGRESS`
 - Priority: `P0`
-- Last Updated: `2026-03-05`
+- Last Updated: `2026-03-06`
 - Assignee: `vaeho`
 
 Task Checklist:
@@ -91,7 +91,7 @@ Task Checklist:
 - [x] Rework split interaction to be intuitive and not surprise users with unintended automatic outcomes.
 - [x] Add clear clip review affordance so created clips can be previewed before export/upload.
 - [x] Move primary "Create Clip" action next to timeline controls.
-- [ ] Redesign crop/zoom/audio controls for clearer editing UX and better discoverability.
+- [x] Redesign crop/zoom/audio controls for clearer editing UX and better discoverability.
 - [x] Move editor back navigation to left side with clearer affordance (arrow + label).
 
 Acceptance Checklist:
@@ -106,6 +106,8 @@ Progress Notes:
 - `2026-03-05` Added clip-editor seek clamping/pending-seek sync, `Jump to In` action, selected-clip split flow, and selected-clip preview playback to improve trim/split predictability.
 - `2026-03-05` Follow-up reliability pass replaced `media-local://` serving with native `registerFileProtocol` path resolution, removed aggressive continuous seek-clamp loop, and added custom preview controls (play/pause, scrubber, +/-5s) to reduce stutter and improve seeking UX.
 - `2026-03-05` Removed confusing jump control, moved `Create Clip` next to timeline, and queued crop/zoom/audio UX redesign as remaining editor UX scope.
+- `2026-03-06` Replaced the rejected adjustments-panel concept with a preview-first reframing flow: direct on-preview frame drag/resize, editable zoom percentage, preview volume control, inline `Reframe` affordance with presets, and saved crop/audio edits that persist into export.
+- `2026-03-06` Iterated the clip editor dock spacing/alignment so range, framing, zoom, and audio share a consistent single-row control rhythm without hidden-state layout collapse.
 
 ## Story RC1-S5: Library Grid Usability and Scale
 - Story ID: `RC1-S5`
