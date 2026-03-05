@@ -118,6 +118,7 @@ Task Checklist:
 - [x] Add multi-select support in asset grid for batch actions.
 - [x] Add explicit remove affordance for library/grid items.
 - [x] Add trip editing support from Library (rename/date updates).
+- [x] Add collapse/expand control for Library sidebar to maximize canvas workspace.
 - [x] Fix selected-card outline so selection remains visible while hovered.
 - [x] Prevent duplicate imports of the same source into the same trip (dedupe or confirm dialog).
 - [x] Fix grid overflow so thumbnails keep aspect ratio and content scrolls instead of compressing.
@@ -136,6 +137,7 @@ Progress Notes:
 - `2026-03-05` Added `Ctrl/Cmd+A` select-all for filtered grid, defensive duplicate guard in asset creation, canonical source-path persistence, and additional container overflow constraints to prevent UI compression.
 - `2026-03-05` Added DB startup repair for existing duplicate assets (with clip/export reference reassignment), enforced unique `(trip_id, source_path)` index, and tightened shell/content flex ownership to prevent child layout compression.
 - `2026-03-05` Fixed literal `\\u00B7` ribbon rendering bug and forced fixed grid row/card dimensions with guaranteed internal vertical scrolling (`overflow-y: scroll`, `grid-auto-rows`, stable scrollbar gutter).
+- `2026-03-05` Added a top-bar toggle to collapse/expand the Library pane so editing can stay canvas-focused when library context is not needed.
 
 ## Story RC1-S6: Sequence and Inspector Information Architecture
 - Story ID: `RC1-S6`

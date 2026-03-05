@@ -10,13 +10,16 @@ interface PanelProps {
   title: string
   children: ReactNode
   className?: string
+  headerAction?: ReactNode
+  hideTitle?: boolean
 }
 
-function Panel({ title, children, className = '' }: PanelProps) {
+function Panel({ title, children, className = '', headerAction, hideTitle = false }: PanelProps) {
   return (
     <div className={`shell-panel ${className}`}>
       <div className="shell-panel-header">
-        <span className="shell-panel-title">{title}</span>
+        {!hideTitle && <span className="shell-panel-title">{title}</span>}
+        {headerAction}
       </div>
       <div className="shell-panel-content">{children}</div>
     </div>
@@ -26,17 +29,22 @@ function Panel({ title, children, className = '' }: PanelProps) {
 interface ResizeHandleProps {
   onResize: (delta: number) => void
   position: 'left' | 'right'
+  onDragStateChange?: (isDragging: boolean) => void
 }
 
-function ResizeHandle({ onResize, position }: ResizeHandleProps) {
+function ResizeHandle({ onResize, position, onDragStateChange }: ResizeHandleProps) {
   const handleRef = useRef<HTMLDivElement>(null)
   const isDragging = useRef(false)
   const lastX = useRef(0)
+  const pendingDelta = useRef(0)
+  const rafId = useRef<number | null>(null)
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
       isDragging.current = true
       lastX.current = e.clientX
+      pendingDelta.current = 0
+      onDragStateChange?.(true)
       document.body.style.cursor = 'col-resize'
       document.body.style.userSelect = 'none'
 
@@ -44,13 +52,32 @@ function ResizeHandle({ onResize, position }: ResizeHandleProps) {
         if (!isDragging.current) return
         const delta = e.clientX - lastX.current
         lastX.current = e.clientX
-        onResize(position === 'left' ? delta : -delta)
+        pendingDelta.current += position === 'left' ? delta : -delta
+
+        if (rafId.current === null) {
+          rafId.current = window.requestAnimationFrame(() => {
+            if (pendingDelta.current !== 0) {
+              onResize(pendingDelta.current)
+              pendingDelta.current = 0
+            }
+            rafId.current = null
+          })
+        }
       }
 
       const handleMouseUp = () => {
         isDragging.current = false
+        if (rafId.current !== null) {
+          window.cancelAnimationFrame(rafId.current)
+          rafId.current = null
+        }
+        if (pendingDelta.current !== 0) {
+          onResize(pendingDelta.current)
+          pendingDelta.current = 0
+        }
         document.body.style.cursor = ''
         document.body.style.userSelect = ''
+        onDragStateChange?.(false)
         document.removeEventListener('mousemove', handleMouseMove)
         document.removeEventListener('mouseup', handleMouseUp)
       }
@@ -58,7 +85,7 @@ function ResizeHandle({ onResize, position }: ResizeHandleProps) {
       document.addEventListener('mousemove', handleMouseMove)
       document.addEventListener('mouseup', handleMouseUp)
     },
-    [onResize, position]
+    [onDragStateChange, onResize, position]
   )
 
   return (
@@ -80,6 +107,8 @@ interface ShellProps {
 export function Shell({ library, canvas, inspector, onOpenSettings }: ShellProps) {
   const [libraryWidth, setLibraryWidth] = useState(260)
   const [inspectorWidth, setInspectorWidth] = useState(280)
+  const [isLibraryCollapsed, setIsLibraryCollapsed] = useState(false)
+  const [isLibraryResizing, setIsLibraryResizing] = useState(false)
   const { mode, toggleMode } = useTheme()
 
   const handleLibraryResize = useCallback((delta: number) => {
@@ -112,10 +141,33 @@ export function Shell({ library, canvas, inspector, onOpenSettings }: ShellProps
         </div>
       </div>
       <div className="shell-panels">
-        <Panel title="Library" className="shell-panel--library">
+        <Panel
+          title="Library"
+          className={`shell-panel--library ${isLibraryCollapsed ? 'shell-panel--library-collapsed' : ''} ${isLibraryResizing ? 'shell-panel--library-resizing' : ''}`}
+          hideTitle={isLibraryCollapsed}
+          headerAction={
+            <button
+              className={`shell-panel-toggle ${isLibraryCollapsed ? 'shell-panel-toggle--collapsed' : ''}`}
+              onClick={() => setIsLibraryCollapsed((v) => !v)}
+              title={isLibraryCollapsed ? 'Expand library' : 'Collapse library'}
+              aria-label={isLibraryCollapsed ? 'Expand library' : 'Collapse library'}
+            >
+              <span className="shell-panel-toggle-icon" aria-hidden="true">
+                <span className="shell-panel-toggle-bars" />
+                <span className="shell-panel-toggle-chevron" />
+              </span>
+            </button>
+          }
+        >
           {library}
         </Panel>
-        <ResizeHandle onResize={handleLibraryResize} position="left" />
+        {!isLibraryCollapsed && (
+          <ResizeHandle
+            onResize={handleLibraryResize}
+            position="left"
+            onDragStateChange={setIsLibraryResizing}
+          />
+        )}
         <Panel title="Canvas" className="shell-panel--canvas">
           {canvas}
         </Panel>
@@ -125,7 +177,7 @@ export function Shell({ library, canvas, inspector, onOpenSettings }: ShellProps
         </Panel>
       </div>
       <style>{`
-        .shell-panel--library { width: ${libraryWidth}px; min-width: ${layout.panelMinWidth.library}; }
+        .shell-panel--library { width: ${isLibraryCollapsed ? 44 : libraryWidth}px; min-width: ${isLibraryCollapsed ? 44 : layout.panelMinWidth.library}; }
         .shell-panel--inspector { width: ${inspectorWidth}px; min-width: ${layout.panelMinWidth.inspector}; }
       `}</style>
     </div>
