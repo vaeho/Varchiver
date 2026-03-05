@@ -449,19 +449,10 @@ export function registerIpcHandlers(): void {
     const asset = getAsset(assetId)
     if (!asset) return { success: false, error: 'Asset not found' }
 
-    // Already has proxy
-    if (asset.proxyStatus === 'ready' && asset.proxyPath && existsSync(asset.proxyPath)) {
-      return { success: true, path: asset.proxyPath }
-    }
-
     const effectivePath =
       asset.storageMode === 'managed_copy' && asset.managedPath
         ? asset.managedPath
         : asset.sourcePath
-
-    if (!existsSync(effectivePath)) {
-      return { success: false, error: 'Source file missing' }
-    }
 
     updateProxyStatus(assetId, 'generating')
 
@@ -470,10 +461,17 @@ export function registerIpcHandlers(): void {
       updateProxyStatus(assetId, 'ready', proxyPath)
       return { success: true, path: proxyPath }
     } catch (err) {
-      updateProxyStatus(assetId, 'error')
+      updateProxyStatus(assetId, 'error', null)
+      const sourceExists = existsSync(effectivePath)
+      const detail = err instanceof Error ? err.message : 'Proxy generation failed'
+      const message = sourceExists
+        ? 'Failed to generate preview proxy. Please retry.'
+        : 'Source file missing and no valid preview proxy is available'
+
+      console.error(`[Proxy] Failed to generate preview for asset ${assetId}: ${detail}`)
       return {
         success: false,
-        error: err instanceof Error ? err.message : 'Proxy generation failed',
+        error: message,
       }
     }
   })

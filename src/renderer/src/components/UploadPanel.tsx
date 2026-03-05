@@ -35,7 +35,7 @@ export function UploadPanel({ tripId, tripName, tripDate, exports }: UploadPanel
   const [report, setReport] = useState<QueueResult | null>(null)
 
   useEffect(() => {
-    window.electron.ytStatus().then((s) => setConnected(s.connected))
+    window.electron.ytStatus().then((s: { connected: boolean }) => setConnected(s.connected))
   }, [])
 
   // Auto-fill title from trip

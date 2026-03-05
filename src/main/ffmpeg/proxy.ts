@@ -3,7 +3,7 @@
 
 import { spawn, execFile, type ChildProcess } from 'child_process'
 import { promisify } from 'util'
-import { existsSync, unlinkSync } from 'fs'
+import { existsSync, renameSync, unlinkSync } from 'fs'
 import { join } from 'path'
 import { getProxiesPath } from '../paths'
 import { getFfmpegPath } from './wrapper'
@@ -11,7 +11,8 @@ import { getFfmpegPath } from './wrapper'
 const execFileAsync = promisify(execFile)
 
 // In-flight proxy generation tracking
-const inFlight = new Map<string, { promise: Promise<string>; process: ChildProcess }>()
+const inFlight = new Map<string, { promise: Promise<string>; process: ChildProcess | null }>()
+const validatedPlayable = new Set<string>()
 
 // Cache whether VideoToolbox is available (macOS hardware encoder)
 let _vtAvailable: boolean | null = null
@@ -33,6 +34,62 @@ async function isVideoToolboxAvailable(): Promise<boolean> {
   }
 }
 
+function safeDelete(path: string): void {
+  try {
+    if (existsSync(path)) {
+      unlinkSync(path)
+    }
+  } catch {
+    // Ignore cleanup errors.
+  }
+}
+
+async function isPlayableProxy(path: string): Promise<boolean> {
+  if (validatedPlayable.has(path)) return true
+
+  try {
+    const ffmpeg = getFfmpegPath()
+
+    // Decode a short segment from the start.
+    await execFileAsync(
+      ffmpeg,
+      [
+        '-v', 'error',
+        '-xerror',
+        '-i', path,
+        '-map', '0:v:0',
+        '-an',
+        '-t', '8',
+        '-f', 'null',
+        '-',
+      ],
+      { timeout: 30000 },
+    )
+
+    // Decode one frame near the tail to catch truncated/partial files.
+    await execFileAsync(
+      ffmpeg,
+      [
+        '-v', 'error',
+        '-xerror',
+        '-sseof', '-2',
+        '-i', path,
+        '-map', '0:v:0',
+        '-an',
+        '-frames:v', '1',
+        '-f', 'null',
+        '-',
+      ],
+      { timeout: 20000 },
+    )
+
+    validatedPlayable.add(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * Generate a 720p H.264 proxy for fast preview/editing.
  * Uses VideoToolbox hardware encoding on macOS for speed.
@@ -44,10 +101,17 @@ export async function generateProxy(
 ): Promise<string> {
   const proxyDir = getProxiesPath()
   const outputPath = join(proxyDir, `${assetId}.mp4`)
+  const tempPath = `${outputPath}.tmp.mp4`
+  const legacyTempPath = `${outputPath}.tmp`
 
-  // Already generated
+  // Already generated (validate, and regenerate if proxy is corrupted/partial).
   if (existsSync(outputPath)) {
-    return outputPath
+    if (await isPlayableProxy(outputPath)) {
+      return outputPath
+    }
+    console.warn(`[Proxy] Existing proxy is invalid, regenerating: ${outputPath}`)
+    validatedPlayable.delete(outputPath)
+    safeDelete(outputPath)
   }
 
   // Deduplicate concurrent requests for the same asset
@@ -56,30 +120,64 @@ export async function generateProxy(
     return existing.promise
   }
 
-  const useHw = await isVideoToolboxAvailable()
-  const entry = doGenerateProxy(sourcePath, outputPath, useHw)
-  inFlight.set(assetId, entry)
+  const finalizeProxy = async (generatedPath: string): Promise<string> => {
+    if (!(await isPlayableProxy(generatedPath))) {
+      throw new Error('Generated proxy failed validation')
+    }
+    safeDelete(outputPath)
+    renameSync(generatedPath, outputPath)
+    validatedPlayable.add(outputPath)
+    validatedPlayable.delete(generatedPath)
+    return outputPath
+  }
 
-  try {
-    const result = await entry.promise
-    return result
-  } catch (err) {
-    // If hardware encoding failed, retry with software
-    if (useHw) {
-      // Clean up partial file
-      try { unlinkSync(outputPath) } catch { /* ignore */ }
-      const swEntry = doGenerateProxy(sourcePath, outputPath, false)
-      inFlight.set(assetId, swEntry)
+  const entry: { promise: Promise<string>; process: ChildProcess | null } = {
+    process: null,
+    promise: Promise.resolve(outputPath),
+  }
+
+  entry.promise = (async () => {
+      // Clean stale temp files from interrupted generations.
+      validatedPlayable.delete(tempPath)
+      validatedPlayable.delete(legacyTempPath)
+      safeDelete(tempPath)
+      safeDelete(legacyTempPath)
+
+      const useHw = await isVideoToolboxAvailable()
+      const hwEntry = doGenerateProxy(sourcePath, tempPath, useHw)
+      entry.process = hwEntry.process
+
       try {
-        return await swEntry.promise
+        return await finalizeProxy(await hwEntry.promise)
+      } catch (err) {
+        // If hardware encoding failed, retry with software.
+        if (!useHw) {
+          validatedPlayable.delete(tempPath)
+          safeDelete(tempPath)
+          throw err
+        }
+
+        validatedPlayable.delete(tempPath)
+        safeDelete(tempPath)
+
+        const swEntry = doGenerateProxy(sourcePath, tempPath, false)
+        entry.process = swEntry.process
+        try {
+          return await finalizeProxy(await swEntry.promise)
+        } catch (swErr) {
+          validatedPlayable.delete(tempPath)
+          safeDelete(tempPath)
+          throw swErr
+        }
       } finally {
+        entry.process = null
         inFlight.delete(assetId)
       }
-    }
-    throw err
-  } finally {
-    inFlight.delete(assetId)
-  }
+    })()
+
+  // Register before work starts so concurrent callers share this promise.
+  inFlight.set(assetId, entry)
+  return entry.promise
 }
 
 /**
@@ -87,7 +185,7 @@ export async function generateProxy(
  */
 export function cancelProxy(assetId: string): void {
   const entry = inFlight.get(assetId)
-  if (entry) {
+  if (entry?.process) {
     entry.process.kill('SIGTERM')
     inFlight.delete(assetId)
   }
@@ -107,6 +205,8 @@ function doGenerateProxy(
     args.push(
       '-hwaccel', 'videotoolbox',
       '-i', sourcePath,
+      '-map', '0:v:0',
+      '-map', '0:a:0?',
       '-vf', 'scale=-2:720,format=nv12',
       '-c:v', 'h264_videotoolbox',
       '-pix_fmt', 'yuv420p',
@@ -115,6 +215,8 @@ function doGenerateProxy(
       '-c:a', 'aac',
       '-b:a', '128k',
       '-movflags', '+faststart',
+      '-write_tmcd', '0',
+      '-f', 'mp4',
       '-y', outputPath,
     )
   } else {
@@ -122,6 +224,8 @@ function doGenerateProxy(
     args.push(
       '-threads', '4',
       '-i', sourcePath,
+      '-map', '0:v:0',
+      '-map', '0:a:0?',
       '-vf', 'scale=-2:720',
       '-c:v', 'libx264',
       '-preset', 'ultrafast',
@@ -131,6 +235,8 @@ function doGenerateProxy(
       '-c:a', 'aac',
       '-b:a', '128k',
       '-movflags', '+faststart',
+      '-write_tmcd', '0',
+      '-f', 'mp4',
       '-y', outputPath,
     )
   }

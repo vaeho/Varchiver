@@ -132,7 +132,7 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId,
       // Generate thumbnails for any assets that don't have them
       for (const asset of result) {
         if (!asset.thumbnailPath && asset.status !== 'missing') {
-          window.electron.generateThumbnail(asset.id).then((res) => {
+          window.electron.generateThumbnail(asset.id).then((res: { success: boolean; path?: string }) => {
             if (res.success && res.path) {
               setThumbnails((prev) => ({ ...prev, [asset.id]: res.path! }))
             }

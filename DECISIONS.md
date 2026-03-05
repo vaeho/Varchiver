@@ -989,5 +989,58 @@ This preserves low operational overhead and quick iteration while still enabling
 
 ---
 
+## 2026-03-05
+
+### Decision
+Adopt `pnpm` as the canonical package manager for local development and CI.
+
+### Why
+Install performance and lockfile determinism are better aligned with ongoing iteration and release reliability.
+
+### Alternatives considered
+- Continue with `npm`.
+- Evaluate another package manager later.
+
+### Impact / follow-ups
+- CI workflows must use pnpm install/build/package commands.
+- Repo should keep `pnpm-lock.yaml` as the single lockfile.
+
+---
+
+## 2026-03-05
+
+### Decision
+Consolidate active documentation around `README.md`, `DECISIONS.md`, `ARCHITECTURE.md`, and `TASKS.md`; archive MVP planning snapshots.
+
+### Why
+Most MVP planning scope is now implemented, and day-to-day work needs a lighter, current-state documentation surface.
+
+### Alternatives considered
+- Keep all planning docs in the repo root.
+- Delete legacy docs entirely.
+
+### Impact / follow-ups
+- Historical docs are retained under `docs/archive/` for traceability.
+- Agent guidance and onboarding references should point to active docs first.
+
+---
+
+## 2026-03-05
+
+### Decision
+Use typecheck-backed linting temporarily (`lint` delegates to `typecheck`) until a project-specific ESLint profile is introduced.
+
+### Why
+The repository lacked a working ESLint setup, and immediate release-candidate stabilization requires a deterministic validation gate.
+
+### Alternatives considered
+- Keep a broken ESLint command in scripts.
+- Introduce a strict ESLint profile immediately and fix all findings in the same cycle.
+
+### Impact / follow-ups
+- Add a dedicated ESLint configuration in a follow-up once manual QA and stability priorities are complete.
+
+---
+
 ## Pending decisions
 - None blocking MVP implementation.

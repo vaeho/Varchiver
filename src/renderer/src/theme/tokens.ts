@@ -245,4 +245,5 @@ export const layout = {
 } as const
 
 export type ThemeMode = 'dark' | 'light'
-export type ThemeColors = typeof colors.dark
+export type ThemeColors = (typeof colors)[ThemeMode]
+export type ThemeElevation = (typeof elevation)[ThemeMode]

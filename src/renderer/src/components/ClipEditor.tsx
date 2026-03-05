@@ -162,7 +162,9 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
   const [cropH, setCropH] = useState(0)
   const [videoSrc, setVideoSrc] = useState<string | null>(null)
   const [proxyGenerating, setProxyGenerating] = useState(false)
+  const [previewError, setPreviewError] = useState<string | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const autoRecoveryTried = useRef(false)
 
   const loadClips = useCallback(async () => {
     const result = (await window.electron.listClips(asset.id)) as Clip[]
@@ -178,23 +180,37 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
     let cancelled = false
 
     const resolveSource = async () => {
-      if (asset.status === 'missing') return
+      if (asset.status === 'missing') {
+        setVideoSrc(null)
+        setProxyGenerating(false)
+        setPreviewError('Source file missing')
+        return
+      }
 
       // Always go through generateProxy - it checks if file exists on disk,
       // regenerates if deleted, and deduplicates concurrent requests.
       setProxyGenerating(true)
+      setPreviewError(null)
       setVideoSrc(null)
-      const res = await window.electron.generateProxy(asset.id)
-      if (cancelled) return
-      if (res.success && res.path) {
-        setVideoSrc(`media-local://${encodeURI(res.path)}`)
+      try {
+        const res = await window.electron.generateProxy(asset.id)
+        if (cancelled) return
+        if (res.success && res.path) {
+          setVideoSrc(`media-local://${encodeURI(res.path)}`)
+        } else {
+          setPreviewError(res.error || 'Failed to generate preview proxy')
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setPreviewError(err instanceof Error ? err.message : 'Failed to generate preview proxy')
+        }
       }
-      setProxyGenerating(false)
+      if (!cancelled) setProxyGenerating(false)
     }
     resolveSource()
 
     return () => { cancelled = true }
-  }, [asset])
+  }, [asset.id, asset.status])
 
   // Reset trim bounds when asset changes
   useEffect(() => {
@@ -209,6 +225,7 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
     setCropY(0)
     setCropW(asset.width)
     setCropH(asset.height)
+    autoRecoveryTried.current = false
   }, [asset.id, asset.durationMs, asset.width, asset.height])
 
   // When selecting a clip, load its trim range and edit params
@@ -303,6 +320,28 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
 
   const fileName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || ''
 
+  const recoverPreviewOnce = async () => {
+    if (autoRecoveryTried.current || asset.status === 'missing') return
+    autoRecoveryTried.current = true
+    setPreviewError('Preview playback failed. Regenerating proxy...')
+    setVideoSrc(null)
+    setProxyGenerating(true)
+
+    try {
+      const res = await window.electron.generateProxy(asset.id)
+      if (res.success && res.path) {
+        setVideoSrc(`media-local://${encodeURI(res.path)}`)
+        setPreviewError(null)
+      } else {
+        setPreviewError(res.error || 'Preview playback failed')
+      }
+    } catch (err) {
+      setPreviewError(err instanceof Error ? err.message : 'Preview playback failed')
+    } finally {
+      setProxyGenerating(false)
+    }
+  }
+
   return (
     <div className="clip-editor">
       <div className="clip-editor-header">
@@ -317,9 +356,23 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
           <video
             ref={videoRef}
             src={videoSrc}
+            preload="auto"
             onTimeUpdate={() => {
               if (videoRef.current) {
                 setPlayheadMs(videoRef.current.currentTime * 1000)
+              }
+            }}
+            onLoadedData={() => {
+              autoRecoveryTried.current = false
+            }}
+            onError={() => {
+              void recoverPreviewOnce()
+            }}
+            onEnded={() => {
+              if (!videoRef.current) return
+              const endedEarly = asset.durationMs > 3000 && videoRef.current.currentTime * 1000 < asset.durationMs - 1500
+              if (endedEarly) {
+                void recoverPreviewOnce()
               }
             }}
             controls
@@ -336,6 +389,36 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
                 <span style={{ fontSize: 32 }}>{'\u23F3'}</span>
                 <span>Generating preview...</span>
                 <span style={{ fontSize: 11, opacity: 0.5 }}>This may take a minute for large files</span>
+              </>
+            ) : previewError ? (
+              <>
+                <span style={{ fontSize: 32 }}>{'\u26A0'}</span>
+                <span>{previewError}</span>
+                <button
+                  className="clip-preview-retry"
+                  onClick={() => {
+                    autoRecoveryTried.current = false
+                    setPreviewError(null)
+                    setVideoSrc(null)
+                    setProxyGenerating(true)
+                    void window.electron.generateProxy(asset.id)
+                      .then((res: { success: boolean; path?: string; error?: string }) => {
+                        if (res.success && res.path) {
+                          setVideoSrc(`media-local://${encodeURI(res.path)}`)
+                        } else {
+                          setPreviewError(res.error || 'Failed to generate preview proxy')
+                        }
+                      })
+                      .catch((err: unknown) => {
+                        setPreviewError(err instanceof Error ? err.message : 'Failed to generate preview proxy')
+                      })
+                      .finally(() => {
+                        setProxyGenerating(false)
+                      })
+                  }}
+                >
+                  Retry Preview
+                </button>
               </>
             ) : (
               <>

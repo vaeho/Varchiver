@@ -6,18 +6,18 @@ Implementation guide for coding agents working on Varchiver.
 Build a production-quality desktop app for snowboard/action trip footage that is fast to use, reliable on large 4K media, and enjoyable to use repeatedly. Keep scope disciplined to MVP decisions already captured in project docs.
 
 ## Read First (in order)
-1. `PRODUCT.md`
+1. `README.md`
 2. `DECISIONS.md`
-3. `PLAN.md`
-4. `ARCHITECTURE.md`
-5. `TASKS.md`
+3. `ARCHITECTURE.md`
+4. `TASKS.md`
+5. `docs/archive/PRODUCT_MVP_BASELINE.md` and `docs/archive/PLAN_MVP_BASELINE.md` (historical context)
 
 If documents conflict, use this precedence:
 1. `DECISIONS.md` (highest authority)
-2. `PRODUCT.md`
-3. `ARCHITECTURE.md`
-4. `PLAN.md`
-5. `TASKS.md`
+2. `ARCHITECTURE.md`
+3. `TASKS.md`
+4. `README.md`
+5. archived baseline docs
 
 ## Non-Negotiable Product Constraints
 - Desktop-first on macOS and Windows.
@@ -79,7 +79,7 @@ Definition of quality:
 - The app should feel like a production media product with intentional visual hierarchy, smooth interaction feedback, and coherent animation behavior.
 
 ## Implementation Workflow
-- Work milestone by milestone using `PLAN.md` and dependency order in `TASKS.md`.
+- Work from `TASKS.md` as the active plan, and use archived baseline docs only for historical scope context.
 - For each story/task:
   - implement
   - test locally
@@ -90,7 +90,7 @@ Definition of quality:
 
 When a deviation is necessary:
 1. Add a new entry in `DECISIONS.md` (decision, why, alternatives, impact).
-2. Update affected sections in `PRODUCT.md`, `PLAN.md`, `ARCHITECTURE.md`, and `TASKS.md`.
+2. Update affected sections in `ARCHITECTURE.md` and `TASKS.md`, and revise `README.md` when onboarding guidance changes.
 3. Call out migration or user-facing impact in PR notes.
 
 ## TASKS.md Tracking Discipline
@@ -155,7 +155,7 @@ Minimum before marking MVP story complete:
 - At the end of each work session, push branch and leave a short progress note in PR/summary.
 
 ## PR Acceptance Checklist
-- Matches current `DECISIONS.md` and `PRODUCT.md`.
+- Matches current `DECISIONS.md` and `ARCHITECTURE.md`.
 - `TASKS.md` is fully updated (status, checkboxes, notes, snapshot) for included work.
 - Adds/updates tests for new behavior.
 - Handles failure states, not only happy path.

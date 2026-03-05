@@ -2,12 +2,12 @@
 // E1-S1.3-T02: Dark-default theme with light-theme parity
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
-import { colors, elevation, type ThemeMode, type ThemeColors } from './tokens'
+import { colors, elevation, type ThemeMode, type ThemeColors, type ThemeElevation } from './tokens'
 
 interface ThemeContextValue {
   mode: ThemeMode
   colors: ThemeColors
-  elevation: (typeof elevation)['dark']
+  elevation: ThemeElevation
   setMode: (mode: ThemeMode) => void
   toggleMode: () => void
 }

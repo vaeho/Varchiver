@@ -20,7 +20,7 @@ export function getDatabase() {
   return _db
 }
 
-export function getSqlite() {
+export function getSqlite(): Database.Database {
   if (!_sqlite) {
     throw new Error('SQLite not initialized. Call initDatabase() first.')
   }

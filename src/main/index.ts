@@ -2,7 +2,8 @@
 // E1-S1.0-T01: Electron + TypeScript app structure
 
 import { app, BrowserWindow, shell, protocol, net } from 'electron'
-import { join } from 'path'
+import { join, normalize } from 'path'
+import { pathToFileURL } from 'url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { initDatabase, closeDatabase, recoverStaleJobs } from './db'
 import { registerIpcHandlers } from './ipc'
@@ -51,14 +52,37 @@ function createWindow(): void {
 // Register custom protocol for serving local media files (thumbnails, proxies, videos).
 // Chromium blocks file:// from HTTP origins (Vite dev server), so we use a custom scheme.
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'media-local', privileges: { stream: true, bypassCSP: true } },
+  {
+    scheme: 'media-local',
+    privileges: {
+      stream: true,
+      bypassCSP: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      standard: true,
+      secure: true,
+    },
+  },
 ])
 
 app.whenReady().then(() => {
-  // Handle media-local:// requests by serving local files
-  protocol.handle('media-local', (request) => {
-    const filePath = decodeURIComponent(request.url.replace('media-local://', ''))
-    return net.fetch(`file://${filePath}`)
+  // Handle media-local:// requests by serving local files.
+  // Forward request headers (notably Range) for stable Chromium video playback.
+  protocol.handle('media-local', async (request) => {
+    try {
+      const parsed = new URL(request.url)
+      // Some URL forms may place the leading path segment in host.
+      const rawPath = parsed.host ? `/${parsed.host}${parsed.pathname}` : parsed.pathname
+      const filePath = normalize(decodeURIComponent(rawPath))
+      const fileUrl = pathToFileURL(filePath).toString()
+      return net.fetch(fileUrl, {
+        method: request.method,
+        headers: request.headers,
+      })
+    } catch (err) {
+      console.error(`[MediaProtocol] Failed to serve media-local request: ${request.url}`, err)
+      return new Response('Media not found', { status: 404 })
+    }
   })
   // Set app user model id for Windows
   electronApp.setAppUserModelId('com.varchiver.app')

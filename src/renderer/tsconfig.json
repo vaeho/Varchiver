@@ -20,5 +20,5 @@
       "@shared/*": ["../shared/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "../preload/index.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
 }
