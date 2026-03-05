@@ -53,10 +53,72 @@ export function initDatabase(): ReturnType<typeof drizzle> {
     throw err
   }
 
+  repairDuplicateAssetsAndEnforceUniqueness()
+
   // Ensure settings row exists
   ensureDefaultSettings()
 
   return _db
+}
+
+function repairDuplicateAssetsAndEnforceUniqueness(): void {
+  const sqlite = getSqlite()
+
+  const duplicateGroups = sqlite
+    .prepare(
+      `
+      SELECT trip_id AS tripId, source_path AS sourcePath, COUNT(*) AS count
+      FROM assets
+      GROUP BY trip_id, source_path
+      HAVING COUNT(*) > 1
+      `
+    )
+    .all() as { tripId: string; sourcePath: string; count: number }[]
+
+  if (duplicateGroups.length > 0) {
+    const repair = sqlite.transaction((groups: { tripId: string; sourcePath: string }[]) => {
+      for (const group of groups) {
+        const rows = sqlite
+          .prepare(
+            `
+            SELECT id
+            FROM assets
+            WHERE trip_id = ? AND source_path = ?
+            ORDER BY imported_at ASC, id ASC
+            `
+          )
+          .all(group.tripId, group.sourcePath) as { id: string }[]
+
+        const ids = rows.map((row) => row.id)
+
+        if (ids.length <= 1) continue
+        const keepId = ids[0]
+        const removeIds = ids.slice(1)
+        const placeholders = removeIds.map(() => '?').join(', ')
+
+        sqlite
+          .prepare(`UPDATE clips SET asset_id = ? WHERE asset_id IN (${placeholders})`)
+          .run(keepId, ...removeIds)
+
+        sqlite
+          .prepare(
+            `UPDATE exports SET source_id = ? WHERE source_type = 'asset' AND source_id IN (${placeholders})`
+          )
+          .run(keepId, ...removeIds)
+
+        sqlite
+          .prepare(`DELETE FROM assets WHERE id IN (${placeholders})`)
+          .run(...removeIds)
+      }
+    })
+
+    repair(duplicateGroups)
+    console.log(`[DB] Repaired ${duplicateGroups.length} duplicate asset source group(s)`)
+  }
+
+  sqlite.exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_assets_trip_source_unique ON assets (trip_id, source_path)'
+  )
 }
 
 function ensureDefaultSettings(): void {

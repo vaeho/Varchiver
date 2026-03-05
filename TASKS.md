@@ -6,8 +6,9 @@ This tracker covers active post-MVP stabilization work.
 
 | Track | Status | Notes |
 |---|---|---|
-| RC1 Stability and Tooling | IN_PROGRESS | Proxy reliability hardening, validation cleanup, and pnpm migration |
-| RC1 Manual QA | NOT_STARTED | Run full import -> edit -> export -> upload smoke pass on desktop builds |
+| RC1 Stability and Tooling | IN_PROGRESS | Proxy reliability hardening landed; seek/playhead regressions still blocking acceptance |
+| RC1 Manual QA | BLOCKED | Exploratory pass surfaced multiple P0 workflow blockers before formal cross-platform signoff |
+| RC1 UX and Workflow Corrections | IN_PROGRESS | Triage and implement editor, library, sequence, export, and upload usability fixes |
 | RC1 Branch and Release Hygiene | NOT_STARTED | Consolidate branches and publish clean baseline |
 
 ## Story RC1-S1: Playback and Proxy Reliability
@@ -31,6 +32,7 @@ Acceptance Checklist:
 
 Progress Notes:
 - `2026-03-05` Continued reliability hardening for preview proxy lifecycle and clip editor recovery states.
+- `2026-03-05` Exploratory QA found unresolved seek/playhead behavior regressions; acceptance remains open.
 
 ## Story RC1-S2: Tooling Baseline and Package Manager Migration
 - Story ID: `RC1-S2`
@@ -56,12 +58,13 @@ Progress Notes:
 
 ## Story RC1-S3: Manual QA and Consolidation
 - Story ID: `RC1-S3`
-- Status: `NOT_STARTED`
+- Status: `BLOCKED`
 - Priority: `P1`
 - Last Updated: `2026-03-05`
-- Assignee: `Unassigned`
+- Assignee: `vaeho`
 
 Task Checklist:
+- [x] Capture exploratory QA findings and convert to prioritized stabilization tasks.
 - [ ] Run end-to-end manual smoke workflow on macOS build.
 - [ ] Run end-to-end manual smoke workflow on Windows build.
 - [ ] Consolidate feature branch into release baseline branch.
@@ -70,3 +73,126 @@ Task Checklist:
 Acceptance Checklist:
 - [ ] Manual QA checklist completed with no P0 blockers.
 - [ ] Branch baseline is consolidated and ready for ongoing iteration.
+
+Progress Notes:
+- `2026-03-05` Blocked by user-reported P0 UX/workflow issues in preview, editing, and upload flow.
+
+## Story RC1-S4: Editor Playback and Clip Workflow Fixes
+- Story ID: `RC1-S4`
+- Status: `IN_PROGRESS`
+- Priority: `P0`
+- Last Updated: `2026-03-05`
+- Assignee: `vaeho`
+
+Task Checklist:
+- [ ] Fix preview seeking so both native video controls and custom timeline seeking work reliably.
+- [ ] Prevent playhead reset while adjusting trim in/out handles and inputs.
+- [ ] Add explicit "jump to in-point" behavior after trim updates so clipped-area review is fast.
+- [ ] Rework split interaction to be intuitive and not surprise users with unintended automatic outcomes.
+- [ ] Add clear clip review affordance so created clips can be previewed before export/upload.
+- [x] Move editor back navigation to left side with clearer affordance (arrow + label).
+
+Acceptance Checklist:
+- [ ] Seeking works predictably on long proxy previews from both controls and timeline.
+- [ ] Trim edits do not force replay from start unless user explicitly seeks to start.
+- [ ] Split flow and clip review are understandable without prior tool knowledge.
+
+Progress Notes:
+- `2026-03-05` User QA reported seek brokenness, playhead reset friction, and confusing split/back UX.
+- `2026-03-05` Moved clip editor back control to left with arrow label for clearer navigation.
+
+## Story RC1-S5: Library Grid Usability and Scale
+- Story ID: `RC1-S5`
+- Status: `IN_PROGRESS`
+- Priority: `P1`
+- Last Updated: `2026-03-05`
+- Assignee: `vaeho`
+
+Task Checklist:
+- [x] Add multi-select support in asset grid for batch actions.
+- [x] Add explicit remove affordance for library/grid items.
+- [x] Add trip editing support from Library (rename/date updates).
+- [x] Fix selected-card outline so selection remains visible while hovered.
+- [x] Prevent duplicate imports of the same source into the same trip (dedupe or confirm dialog).
+- [ ] Fix grid overflow so thumbnails keep aspect ratio and content scrolls instead of compressing.
+
+Acceptance Checklist:
+- [ ] Users can select and manage multiple assets without visual ambiguity.
+- [ ] Large trips remain navigable with stable thumbnail sizing and scrolling.
+- [ ] Duplicate import behavior is explicit and predictable.
+
+Progress Notes:
+- `2026-03-05` User QA reported hover/selection conflict, duplicate-import issues, and non-scalable dense grid layout.
+- `2026-03-05` Added asset grid multi-select + Remove Selected action, surfaced clearer trip delete/edit actions, and fixed selected hover visual persistence.
+- `2026-03-05` Added import-time dedupe to skip files already in the trip and duplicate paths in the current import selection.
+- `2026-03-05` Tightened grid sizing/overflow behavior (`min-height: 0`, larger minimum card width) to address dense no-scroll layout reports; awaiting manual validation.
+- `2026-03-05` Reworked trip actions into per-row 3-dot menu, added click-based Select mode plus Shift range selection, hardened import dedupe via canonical paths, and enforced internal scroll containers for library/grid/editor surfaces.
+- `2026-03-05` Added `Ctrl/Cmd+A` select-all for filtered grid, defensive duplicate guard in asset creation, canonical source-path persistence, and additional container overflow constraints to prevent UI compression.
+- `2026-03-05` Added DB startup repair for existing duplicate assets (with clip/export reference reassignment), enforced unique `(trip_id, source_path)` index, and tightened shell/content flex ownership to prevent child layout compression.
+- `2026-03-05` Fixed literal `\\u00B7` ribbon rendering bug and forced fixed grid row/card dimensions with guaranteed internal vertical scrolling (`overflow-y: scroll`, `grid-auto-rows`, stable scrollbar gutter).
+
+## Story RC1-S6: Sequence and Inspector Information Architecture
+- Story ID: `RC1-S6`
+- Status: `IN_PROGRESS`
+- Priority: `P1`
+- Last Updated: `2026-03-05`
+- Assignee: `vaeho`
+
+Task Checklist:
+- [ ] Clarify sequence purpose in-product with concise helper copy and empty-state guidance.
+- [ ] Reduce or collapse sequence panel footprint when empty to avoid hiding export controls.
+- [ ] Move sequence composition workflow out of single-asset context into trip-level compilation workflow.
+- [ ] Ensure sequence can compile clips across the selected trip library.
+- [ ] Clarify inspector panel naming/meaning in UI copy and layout.
+
+Acceptance Checklist:
+- [ ] Sequence behavior matches user mental model for cross-clip compilation.
+- [ ] Export controls remain visible and reachable regardless of sequence state.
+- [ ] Inspector labeling is understandable to first-time users.
+
+Progress Notes:
+- `2026-03-05` User QA flagged sequence placement/behavior confusion and inspector naming ambiguity.
+
+## Story RC1-S7: Export and Upload Workflow Redesign
+- Story ID: `RC1-S7`
+- Status: `IN_PROGRESS`
+- Priority: `P0`
+- Last Updated: `2026-03-05`
+- Assignee: `vaeho`
+
+Task Checklist:
+- [ ] Redesign trip-level workflow: select outputs (assets/clips/sequences) then export/upload in bulk.
+- [x] Clarify why Export is disabled when no source is selected; improve source selection discoverability.
+- [x] Keep preset values when toggling into Advanced so users can tweak from preset baseline.
+- [ ] Support one-click bulk upload of selected prepared outputs.
+- [ ] Add explicit upload-intent marking model (without removing raw/highlight categorization semantics).
+- [ ] Validate YouTube upload end-to-end and harden failure reporting/retry UX.
+
+Acceptance Checklist:
+- [ ] Users can prepare multiple outputs and upload in one run from a trip-level surface.
+- [ ] Export controls are understandable and never appear broken without explanation.
+- [ ] Upload flow is reliable enough for RC candidate smoke pass.
+
+Progress Notes:
+- `2026-03-05` User QA reported misalignment between implemented upload flow and intended bulk workflow.
+- `2026-03-05` Export panel now explains disabled state and carries selected preset values into Advanced mode for tweak-based workflows.
+
+## Story RC1-S8: Preview Performance and Perceived Latency
+- Story ID: `RC1-S8`
+- Status: `IN_PROGRESS`
+- Priority: `P1`
+- Last Updated: `2026-03-05`
+- Assignee: `vaeho`
+
+Task Checklist:
+- [ ] Profile preview startup latency on representative files and record baseline metrics.
+- [ ] Optimize proxy generation/reuse path for faster first playable frame.
+- [ ] Improve loading feedback during proxy generation with clearer progress messaging.
+- [ ] Re-measure and document post-fix latency vs baseline.
+
+Acceptance Checklist:
+- [ ] Preview readiness has measurable improvement on the same sample set.
+- [ ] Users receive clear progress feedback while waiting.
+
+Progress Notes:
+- `2026-03-05` User QA reported 20-30s preview wait on sub-2GB files; optimization required.

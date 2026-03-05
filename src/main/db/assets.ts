@@ -20,6 +20,13 @@ export interface CreateAssetInput {
 
 export function createAsset(input: CreateAssetInput): AssetRow {
   const db = getDatabase()
+  const existing = db
+    .select()
+    .from(assets)
+    .where(and(eq(assets.tripId, input.tripId), eq(assets.sourcePath, input.sourcePath)))
+    .get()
+  if (existing) return existing
+
   const id = randomUUID()
   const now = new Date().toISOString()
 

@@ -5,6 +5,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
 }
 
 .trip-list-toolbar {
@@ -12,6 +13,7 @@
   justify-content: flex-end;
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-panel-divider);
+  gap: 8px;
 }
 
 .trip-list-add-btn {
@@ -129,6 +131,7 @@
 /* Trip items */
 .trip-list-items {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -137,9 +140,11 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
+  gap: 8px;
   cursor: pointer;
   border-bottom: 1px solid var(--color-panel-divider);
   transition: background 150ms ease;
+  position: relative;
 }
 
 .trip-item:hover {
@@ -172,27 +177,130 @@
   color: var(--color-text-tertiary);
 }
 
-.trip-item-delete {
+.trip-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+}
+
+.trip-item-menu-toggle {
   width: 24px;
   height: 24px;
-  border: none;
+  border: 1px solid var(--color-border-subtle);
   background: transparent;
   border-radius: 4px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 14px;
+  line-height: 1;
   color: var(--color-text-tertiary);
-  opacity: 0;
-  transition: opacity 150ms ease, background 150ms ease, color 150ms ease;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
 }
 
-.trip-item:hover .trip-item-delete {
-  opacity: 1;
+.trip-item-menu-toggle:hover {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-hover);
+  color: var(--color-text-secondary);
 }
 
-.trip-item-delete:hover {
-  background: var(--color-bg-active);
+.trip-item-menu {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  min-width: 120px;
+  padding: 6px;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  box-shadow: var(--elevation-md);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 8;
+}
+
+.trip-item-menu-btn {
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.trip-item-menu-btn:hover {
+  background: var(--color-bg-hover);
+  border-color: var(--color-border-subtle);
+}
+
+.trip-item-menu-btn--danger:hover {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(248, 113, 113, 0.08);
   color: var(--color-status-error);
+}
+
+.trip-item--editing {
+  cursor: default;
+}
+
+.trip-inline-edit {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trip-inline-edit-input {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--color-text-primary);
+  background: var(--color-bg-app);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 5px;
+}
+
+.trip-inline-edit-input:focus {
+  outline: none;
+  border-color: var(--color-accent-default);
+}
+
+.trip-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trip-inline-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-family: inherit;
+  border-radius: 5px;
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.trip-inline-btn:hover {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-hover);
+}
+
+.trip-inline-btn--save {
+  background: var(--color-accent-default);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.trip-inline-btn--save:hover {
+  background: var(--color-accent-hover);
 }

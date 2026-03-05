@@ -3,7 +3,7 @@
 // E2-S2.2: Thumbnail display
 // E2-S2.3: Missing-reference indicators
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import './AssetGrid.css'
 
 interface Asset {
@@ -69,7 +69,7 @@ function AssetCard({
 }: {
   asset: Asset
   selected: boolean
-  onSelect: () => void
+  onSelect: (e: React.MouseEvent<HTMLDivElement>) => void
   onDoubleClick?: () => void
   thumbUrl: string | null
 }) {
@@ -110,9 +110,13 @@ function AssetCard({
   )
 }
 
-export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId, refreshKey }: AssetGridProps) {
+export function AssetGrid({ tripId, onSelectAsset, onEditAsset, refreshKey }: AssetGridProps) {
   const [assets, setAssets] = useState<Asset[]>([])
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({})
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [anchorId, setAnchorId] = useState<string | null>(null)
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [showActionsMenu, setShowActionsMenu] = useState(false)
   const [loading, setLoading] = useState(true)
   const [importing, setImporting] = useState(false)
   const [importResult, setImportResult] = useState<{
@@ -121,6 +125,12 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId,
     errors: number
   } | null>(null)
   const [filter, setFilter] = useState<'all' | 'raw' | 'highlight'>('all')
+  const actionsMenuRef = useRef<HTMLDivElement>(null)
+  const actionsButtonRef = useRef<HTMLButtonElement>(null)
+  const filteredAssets = useMemo(
+    () => (filter === 'all' ? assets : assets.filter((a) => a.kind === filter)),
+    [assets, filter]
+  )
 
   const loadAssets = useCallback(async () => {
     if (!tripId) return
@@ -150,6 +160,58 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId,
     loadAssets()
   }, [loadAssets])
 
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev
+      const valid = new Set(assets.map((a) => a.id))
+      const next = new Set(Array.from(prev).filter((id) => valid.has(id)))
+      return next
+    })
+  }, [assets])
+
+  useEffect(() => {
+    if (selectedIds.size === 0 && showActionsMenu) {
+      setShowActionsMenu(false)
+    }
+  }, [selectedIds, showActionsMenu])
+
+  useEffect(() => {
+    if (!showActionsMenu) return
+
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      const menuEl = actionsMenuRef.current
+      const buttonEl = actionsButtonRef.current
+      if (!menuEl || !buttonEl) return
+      if (menuEl.contains(target) || buttonEl.contains(target)) return
+      setShowActionsMenu(false)
+    }
+
+    window.addEventListener('pointerdown', onPointerDown)
+    return () => window.removeEventListener('pointerdown', onPointerDown)
+  }, [showActionsMenu])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'a') return
+
+      const target = event.target as HTMLElement | null
+      if (target && target.closest('input, textarea, select, [contenteditable="true"]')) return
+
+      if (filteredAssets.length === 0) return
+      event.preventDefault()
+
+      const nextIds = new Set(filteredAssets.map((asset) => asset.id))
+      setSelectedIds(nextIds)
+      const last = filteredAssets[filteredAssets.length - 1]
+      setAnchorId(last.id)
+      onSelectAsset?.(last)
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [filteredAssets, onSelectAsset])
+
   const handleImport = async () => {
     const paths = await window.electron.showImportDialog()
     if (!paths) return
@@ -171,21 +233,71 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId,
     }
   }
 
-  const handleDelete = async (assetId: string, e: React.MouseEvent) => {
-    e.stopPropagation()
-    await window.electron.deleteAsset(assetId)
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedIds)
+    if (ids.length === 0) return
+    const confirmed = window.confirm(
+      `Remove ${ids.length} selected asset${ids.length === 1 ? '' : 's'} from this trip?`
+    )
+    if (!confirmed) return
+
+    await Promise.all(ids.map((id) => window.electron.deleteAsset(id)))
+    setSelectedIds(new Set())
+    setAnchorId(null)
+    setShowActionsMenu(false)
     loadAssets()
   }
 
-  const handleToggleKind = async (asset: Asset, e: React.MouseEvent) => {
-    e.stopPropagation()
-    const newKind = asset.kind === 'raw' ? 'highlight' : 'raw'
-    await window.electron.updateAssetKind(asset.id, newKind)
-    loadAssets()
+  const selectRange = (startId: string, endId: string, additive: boolean) => {
+    const startIndex = filteredAssets.findIndex((a) => a.id === startId)
+    const endIndex = filteredAssets.findIndex((a) => a.id === endId)
+    if (startIndex === -1 || endIndex === -1) return false
+
+    const rangeStart = Math.min(startIndex, endIndex)
+    const rangeEnd = Math.max(startIndex, endIndex)
+    const rangeIds = filteredAssets.slice(rangeStart, rangeEnd + 1).map((a) => a.id)
+
+    setSelectedIds((prev) => {
+      if (!additive) return new Set(rangeIds)
+      const next = new Set(prev)
+      for (const id of rangeIds) {
+        next.add(id)
+      }
+      return next
+    })
+    return true
   }
 
-  const filteredAssets =
-    filter === 'all' ? assets : assets.filter((a) => a.kind === filter)
+  const handleCardSelect = (asset: Asset, e: React.MouseEvent<HTMLDivElement>) => {
+    const isToggle = e.metaKey || e.ctrlKey
+    const isRange = e.shiftKey
+    const shouldToggleByClick = selectionMode && !isRange
+
+    if (isRange && anchorId) {
+      const didSelect = selectRange(anchorId, asset.id, isToggle)
+      if (didSelect) {
+        onSelectAsset?.(asset)
+        return
+      }
+    }
+
+    if (isToggle || shouldToggleByClick) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        if (next.has(asset.id)) next.delete(asset.id)
+        else next.add(asset.id)
+        return next
+      })
+      setAnchorId(asset.id)
+      onSelectAsset?.(asset)
+      return
+    }
+
+    setSelectedIds(new Set([asset.id]))
+    setAnchorId(asset.id)
+    setShowActionsMenu(false)
+    onSelectAsset?.(asset)
+  }
 
   return (
     <div className="asset-grid-container">
@@ -201,23 +313,55 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId,
             </button>
           ))}
         </div>
-        <button
-          className="asset-import-btn"
-          onClick={handleImport}
-          disabled={importing}
-        >
-          {importing ? 'Importing...' : 'Import Media'}
-        </button>
+        <div className="asset-grid-actions">
+          <button
+            className={`asset-select-mode-btn ${selectionMode ? 'asset-select-mode-btn--active' : ''}`}
+            onClick={() => setSelectionMode((prev) => !prev)}
+            title={selectionMode ? 'Disable click-selection mode' : 'Enable click-selection mode'}
+          >
+            {selectionMode ? 'Selecting' : 'Select'}
+          </button>
+          <div className="asset-actions-wrap">
+            <button
+              ref={actionsButtonRef}
+              className="asset-remove-btn"
+              onClick={() => setShowActionsMenu((prev) => !prev)}
+              disabled={selectedIds.size === 0 || importing}
+              title="Selected asset actions"
+            >
+              Actions {selectedIds.size > 0 ? `(${selectedIds.size})` : ''}
+            </button>
+            {showActionsMenu && selectedIds.size > 0 && (
+              <div ref={actionsMenuRef} className="asset-actions-menu">
+                <button
+                  className="asset-actions-menu-btn asset-actions-menu-btn--danger"
+                  onClick={() => {
+                    void handleBulkDelete()
+                  }}
+                >
+                  Remove Selected
+                </button>
+              </div>
+            )}
+          </div>
+          <button
+            className="asset-import-btn"
+            onClick={handleImport}
+            disabled={importing}
+          >
+            {importing ? 'Importing...' : 'Import Media'}
+          </button>
+        </div>
       </div>
 
       {importResult && (
         <div className="asset-import-report">
           <span className="text-success">{importResult.imported} imported</span>
           {importResult.skipped > 0 && (
-            <span className="text-warning"> \u00B7 {importResult.skipped} skipped</span>
+            <span className="text-warning">{` · ${importResult.skipped} skipped`}</span>
           )}
           {importResult.errors > 0 && (
-            <span className="text-error"> \u00B7 {importResult.errors} errors</span>
+            <span className="text-error">{` · ${importResult.errors} errors`}</span>
           )}
           <button
             className="asset-import-report-close"
@@ -247,8 +391,8 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, selectedAssetId,
             <AssetCard
               key={asset.id}
               asset={asset}
-              selected={selectedAssetId === asset.id}
-              onSelect={() => onSelectAsset?.(asset)}
+              selected={selectedIds.has(asset.id)}
+              onSelect={(e) => handleCardSelect(asset, e)}
               onDoubleClick={() => onEditAsset?.(asset)}
               thumbUrl={thumbnails[asset.id] || null}
             />

@@ -345,10 +345,10 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
   return (
     <div className="clip-editor">
       <div className="clip-editor-header">
-        <span className="clip-editor-title" title={fileName}>{fileName}</span>
-        <button className="clip-editor-back" onClick={onBack}>
-          Back to Grid
+        <button className="clip-editor-back" onClick={onBack} aria-label="Back to library">
+          {'\u2190'} Back
         </button>
+        <span className="clip-editor-title" title={fileName}>{fileName}</span>
       </div>
 
       <div className="clip-editor-preview">

@@ -70,6 +70,32 @@ export function ExportPanel({ tripId, clips, sequences, selectedAssetId, onExpor
   const [advCodec, setAdvCodec] = useState<'h265' | 'h264'>('h265')
   const [advFps, setAdvFps] = useState('preserve')
 
+  const applyPresetToAdvanced = (presetId: string) => {
+    const preset = PRESET_LIST.find((p) => p.id === presetId)
+    if (!preset) return
+
+    if (preset.id === 'high') {
+      setAdvResolution('source')
+      setAdvBitrate(45000)
+      setAdvCodec('h265')
+      setAdvFps('preserve')
+      return
+    }
+
+    if (preset.id === 'balanced') {
+      setAdvResolution('source')
+      setAdvBitrate(24000)
+      setAdvCodec('h265')
+      setAdvFps('preserve')
+      return
+    }
+
+    setAdvResolution('1080p')
+    setAdvBitrate(12000)
+    setAdvCodec('h264')
+    setAdvFps('cap60')
+  }
+
   const handleExport = async () => {
     if (!sourceId) return
 
@@ -115,6 +141,7 @@ export function ExportPanel({ tripId, clips, sequences, selectedAssetId, onExpor
   const hasClips = clips.length > 0
   const hasSequences = sequences.length > 0
   const hasAsset = !!selectedAssetId
+  const sourceValue = sourceId ? `${sourceType}:${sourceId}` : ''
 
   return (
     <div className="export-panel">
@@ -124,7 +151,7 @@ export function ExportPanel({ tripId, clips, sequences, selectedAssetId, onExpor
         <div className="export-field">
           <label>Source</label>
           <select
-            value={`${sourceType}:${sourceId}`}
+            value={sourceValue}
             onChange={(e) => {
               const [type, id] = e.target.value.split(':')
               setSourceType(type as 'clip' | 'asset' | 'sequence')
@@ -178,7 +205,12 @@ export function ExportPanel({ tripId, clips, sequences, selectedAssetId, onExpor
 
       <button
         className="export-advanced-toggle"
-        onClick={() => setShowAdvanced(!showAdvanced)}
+        onClick={() => {
+          if (!showAdvanced) {
+            applyPresetToAdvanced(selectedPreset)
+          }
+          setShowAdvanced(!showAdvanced)
+        }}
       >
         {showAdvanced ? 'Use Preset' : 'Advanced Settings'}
       </button>
@@ -229,6 +261,11 @@ export function ExportPanel({ tripId, clips, sequences, selectedAssetId, onExpor
       >
         {exporting ? 'Exporting...' : 'Export'}
       </button>
+      {!sourceId && (
+        <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginTop: 4, textAlign: 'center' }}>
+          Select a source clip/asset/sequence to enable export
+        </div>
+      )}
 
       {result && (
         <div className={`export-result ${result.success ? 'export-result--success' : 'export-result--error'}`}>

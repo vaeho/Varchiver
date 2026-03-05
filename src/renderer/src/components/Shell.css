@@ -73,6 +73,7 @@
   flex-direction: column;
   background: var(--color-panel-bg);
   overflow: hidden;
+  min-height: 0;
 }
 
 .shell-panel--library,
@@ -100,10 +101,17 @@
 }
 
 .shell-panel-content {
+  display: flex;
+  flex-direction: column;
   flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
+  min-height: 0;
+  overflow: hidden;
   padding: 0;
+}
+
+.shell-panel-content > * {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 /* Scrollbar styling */

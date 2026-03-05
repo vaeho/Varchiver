@@ -2,12 +2,12 @@
 // E2-S2.1: Multi-source import
 
 import { dialog, BrowserWindow } from 'electron'
-import { existsSync, statSync, readdirSync, copyFileSync, mkdirSync } from 'fs'
-import { join, extname, basename } from 'path'
+import { existsSync, statSync, readdirSync, copyFileSync, mkdirSync, realpathSync } from 'fs'
+import { join, extname, basename, normalize, resolve } from 'path'
 import { randomUUID } from 'crypto'
 import { probeFile } from '../ffmpeg/wrapper'
 import { getSettings } from '../db/settings-queries'
-import { createAsset, type AssetRow } from '../db/assets'
+import { createAsset, listAssetsByTrip, type AssetRow } from '../db/assets'
 import { getManagedCopiesPath } from '../paths'
 
 // Supported media extensions
@@ -32,8 +32,23 @@ function isMediaFile(filePath: string): boolean {
   return MEDIA_EXTENSIONS.has(ext)
 }
 
+function canonicalizePath(filePath: string): string {
+  const resolved = resolve(filePath)
+  try {
+    const real = typeof realpathSync.native === 'function'
+      ? realpathSync.native(resolved)
+      : realpathSync(resolved)
+    const normalized = normalize(real)
+    return process.platform === 'win32' ? normalized.toLowerCase() : normalized
+  } catch {
+    const normalized = normalize(resolved)
+    return process.platform === 'win32' ? normalized.toLowerCase() : normalized
+  }
+}
+
 function discoverMediaFiles(paths: string[]): { media: string[]; skipped: { path: string; reason: string }[] } {
   const media: string[] = []
+  const seen = new Set<string>()
   const skipped: { path: string; reason: string }[] = []
 
   function processPath(p: string): void {
@@ -58,7 +73,13 @@ function discoverMediaFiles(paths: string[]): { media: string[]; skipped: { path
       }
     } else if (stat.isFile()) {
       if (isMediaFile(p)) {
-        media.push(p)
+        const canonical = canonicalizePath(p)
+        if (seen.has(canonical)) {
+          skipped.push({ path: p, reason: 'Duplicate path in import selection' })
+        } else {
+          seen.add(canonical)
+          media.push(p)
+        }
       } else {
         skipped.push({ path: p, reason: `Unsupported format: ${extname(p) || 'no extension'}` })
       }
@@ -98,10 +119,19 @@ export async function importFiles(
 
   const imported: AssetRow[] = []
   const errors: { path: string; error: string }[] = []
+  const existingSourcePaths = new Set(
+    listAssetsByTrip(tripId).map((asset) => canonicalizePath(asset.sourcePath))
+  )
 
   for (let i = 0; i < media.length; i++) {
     const filePath = media[i]
+    const canonicalPath = canonicalizePath(filePath)
     onProgress?.(i + 1, media.length, basename(filePath))
+
+    if (existingSourcePaths.has(canonicalPath)) {
+      skipped.push({ path: filePath, reason: 'Already imported in this trip' })
+      continue
+    }
 
     try {
       // Probe metadata
@@ -122,7 +152,7 @@ export async function importFiles(
       // Create asset record
       const asset = createAsset({
         tripId,
-        sourcePath: filePath,
+        sourcePath: canonicalPath,
         storageMode,
         managedPath,
         kind: 'raw',
@@ -130,6 +160,7 @@ export async function importFiles(
       })
 
       imported.push(asset)
+      existingSourcePaths.add(canonicalPath)
     } catch (err) {
       errors.push({
         path: filePath,
