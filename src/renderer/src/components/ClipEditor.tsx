@@ -1,4 +1,4 @@
-// Clip editor component for trim, split, and clip extraction
+// Clip editor component for trim, reframing, and clip extraction
 // E3-S3.1: Non-destructive core edits
 
 import { useState, useEffect, useCallback, useRef } from 'react'
@@ -676,43 +676,6 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
     onClipsChanged?.()
   }
 
-  const handleSplit = async () => {
-    if (!selectedClipId) return
-    const selectedClip = clips.find((clip) => clip.id === selectedClipId)
-    if (!selectedClip) return
-
-    const cutPoint = playheadMs
-    if (cutPoint <= selectedClip.startMs + 100 || cutPoint >= selectedClip.endMs - 100) return
-
-    const baseParams = {
-      assetId: selectedClip.assetId,
-      audioMode,
-      cropRegion: cropEnabled
-        ? JSON.stringify({ x: cropX, y: cropY, width: cropW, height: cropH })
-        : null,
-      zoomPreset: null,
-    }
-
-    await window.electron.createClip({
-      ...baseParams,
-      startMs: selectedClip.startMs,
-      endMs: cutPoint,
-    } as never)
-    await window.electron.createClip({
-      ...baseParams,
-      startMs: cutPoint,
-      endMs: selectedClip.endMs,
-    } as never)
-    await window.electron.deleteClip(selectedClip.id)
-
-    setTrimStart(cutPoint)
-    setTrimEnd(selectedClip.endMs)
-    seekToMs(cutPoint)
-    setSelectedClipId(null)
-    loadClips()
-    onClipsChanged?.()
-  }
-
   const handlePreviewSelection = async () => {
     if (!selectedClipId || !videoRef.current) return
     const selectedClip = clips.find((clip) => clip.id === selectedClipId)
@@ -771,9 +734,6 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
   }
 
   const selectedClip = selectedClipId ? clips.find((clip) => clip.id === selectedClipId) : null
-  const canSplit = selectedClip
-    ? playheadMs > selectedClip.startMs + 100 && playheadMs < selectedClip.endMs - 100
-    : false
   const framingLabel = framingPreset === 'source' ? 'Free' : framingPreset
   const currentSelectionDuration = trimEnd - trimStart
   const previewCropRect = previewFrameRect.width > 0 && previewFrameRect.height > 0
@@ -1162,20 +1122,6 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
               disabled={!selectedClipId}
             >
               Preview
-            </button>
-            <button
-              className="clip-ctrl-btn"
-              onClick={handleSplit}
-              disabled={!selectedClipId || !canSplit}
-              title={
-                !selectedClipId
-                  ? 'Select a clip first'
-                  : canSplit
-                    ? 'Split selected clip at playhead position'
-                    : 'Move playhead inside selected clip'
-              }
-            >
-              Split
             </button>
             <button
               className="clip-ctrl-btn"

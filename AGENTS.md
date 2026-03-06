@@ -65,15 +65,8 @@ If documents conflict, use this precedence:
 - Signed/notarized builds from first friend beta.
 
 ## UX and Design Quality Bar
-Treat UX polish as MVP scope, not cleanup work.
-
-Required standards:
-- Build and enforce a design token system early (type, color, spacing, elevation, radius, motion).
-- Maintain dark default and full light-theme parity.
-- Use a stable three-pane shell: `Library | Canvas | Inspector`.
-- Deliver meaningful motion for navigation, queue/progress state, media actions, and panel transitions.
-- Avoid generic, template-like, or placeholder UI.
-- Ensure consistency across loading, empty, error, and success states.
+- When working on UI/UX design and frontend always read instructions about how to approach it in `uncodixify.md` file.
+- The UI updates/changes should fit the existing design. 
 
 Definition of quality:
 - The app should feel like a production media product with intentional visual hierarchy, smooth interaction feedback, and coherent animation behavior.

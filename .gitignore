@@ -24,3 +24,4 @@ coverage/
 .vscode/
 .pnpm-store/
 *.local
+uncodixify.md

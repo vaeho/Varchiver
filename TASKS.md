@@ -23,12 +23,6 @@ Task Checklist:
 - [x] Validate existing proxy files before reuse.
 - [x] Improve proxy error handling in preview IPC flow.
 - [x] Improve clip preview recovery UX.
-- [ ] Validate behavior on mixed codec 4K sample set.
-
-Acceptance Checklist:
-- [ ] Preview seek/playback remains stable on long clips.
-- [ ] Corrupted/partial proxy files are auto-recovered.
-- [ ] Missing-source behavior surfaces actionable error and does not crash editor.
 
 Progress Notes:
 - `2026-03-05` Continued reliability hardening for preview proxy lifecycle and clip editor recovery states.
@@ -46,11 +40,6 @@ Task Checklist:
 - [x] Replace npm lockfile with pnpm lockfile.
 - [x] Ensure typecheck/lint/build pass from a clean install.
 - [x] Update docs and onboarding commands to pnpm.
-
-Acceptance Checklist:
-- [x] `pnpm install` works cleanly.
-- [x] `pnpm typecheck`, `pnpm lint`, and `pnpm build` pass.
-- [x] CI workflow uses pnpm install/build/package commands.
 
 Progress Notes:
 - `2026-03-05` Began migration from npm to pnpm and aligned local scripts.
@@ -70,10 +59,6 @@ Task Checklist:
 - [ ] Consolidate feature branch into release baseline branch.
 - [ ] Tag and publish candidate build for friend testing.
 
-Acceptance Checklist:
-- [ ] Manual QA checklist completed with no P0 blockers.
-- [ ] Branch baseline is consolidated and ready for ongoing iteration.
-
 Progress Notes:
 - `2026-03-05` Blocked by user-reported P0 UX/workflow issues in preview, editing, and upload flow.
 
@@ -88,16 +73,12 @@ Task Checklist:
 - [x] Fix preview seeking so both native video controls and custom timeline seeking work reliably.
 - [x] Prevent playhead reset while adjusting trim in/out handles and inputs.
 - [x] Remove confusing "Jump to In" control until a clearer trimmed-playback affordance is designed.
-- [x] Rework split interaction to be intuitive and not surprise users with unintended automatic outcomes.
 - [x] Add clear clip review affordance so created clips can be previewed before export/upload.
 - [x] Move primary "Create Clip" action next to timeline controls.
 - [x] Redesign crop/zoom/audio controls for clearer editing UX and better discoverability.
 - [x] Move editor back navigation to left side with clearer affordance (arrow + label).
-
-Acceptance Checklist:
-- [ ] Seeking works predictably on long proxy previews from both controls and timeline.
-- [ ] Trim edits do not force replay from start unless user explicitly seeks to start.
-- [ ] Split flow and clip review are understandable without prior tool knowledge.
+- [x] Keep editor layout stable when clip-specific actions appear so surrounding controls do not shrink or jump.
+- [x] Remove split from the clip editor flow and keep trimming/reframing as the core MVP edit model.
 
 Progress Notes:
 - `2026-03-05` User QA reported seek brokenness, playhead reset friction, and confusing split/back UX.
@@ -108,6 +89,8 @@ Progress Notes:
 - `2026-03-05` Removed confusing jump control, moved `Create Clip` next to timeline, and queued crop/zoom/audio UX redesign as remaining editor UX scope.
 - `2026-03-06` Replaced the rejected adjustments-panel concept with a preview-first reframing flow: direct on-preview frame drag/resize, editable zoom percentage, preview volume control, inline `Reframe` affordance with presets, and saved crop/audio edits that persist into export.
 - `2026-03-06` Iterated the clip editor dock spacing/alignment so range, framing, zoom, and audio share a consistent single-row control rhythm without hidden-state layout collapse.
+- `2026-03-06` Direction tightened to trim-first editing for MVP; deeper timeline-editing behavior is intentionally deferred, and split should be removed unless it fits a broader future timeline model.
+- `2026-03-06` Removed split from the clip editor and deleted the unused split IPC/database path so trimming and clip creation remain the only MVP clip-shaping actions.
 
 ## Story RC1-S5: Library Grid Usability and Scale
 - Story ID: `RC1-S5`
@@ -124,11 +107,6 @@ Task Checklist:
 - [x] Fix selected-card outline so selection remains visible while hovered.
 - [x] Prevent duplicate imports of the same source into the same trip (dedupe or confirm dialog).
 - [x] Fix grid overflow so thumbnails keep aspect ratio and content scrolls instead of compressing.
-
-Acceptance Checklist:
-- [ ] Users can select and manage multiple assets without visual ambiguity.
-- [ ] Large trips remain navigable with stable thumbnail sizing and scrolling.
-- [ ] Duplicate import behavior is explicit and predictable.
 
 Progress Notes:
 - `2026-03-05` User QA reported hover/selection conflict, duplicate-import issues, and non-scalable dense grid layout.
@@ -155,11 +133,6 @@ Task Checklist:
 - [ ] Ensure sequence can compile clips across the selected trip library.
 - [ ] Clarify inspector panel naming/meaning in UI copy and layout.
 
-Acceptance Checklist:
-- [ ] Sequence behavior matches user mental model for cross-clip compilation.
-- [ ] Export controls remain visible and reachable regardless of sequence state.
-- [ ] Inspector labeling is understandable to first-time users.
-
 Progress Notes:
 - `2026-03-05` User QA flagged sequence placement/behavior confusion and inspector naming ambiguity.
 
@@ -178,11 +151,6 @@ Task Checklist:
 - [ ] Add explicit upload-intent marking model (without removing raw/highlight categorization semantics).
 - [ ] Validate YouTube upload end-to-end and harden failure reporting/retry UX.
 
-Acceptance Checklist:
-- [ ] Users can prepare multiple outputs and upload in one run from a trip-level surface.
-- [ ] Export controls are understandable and never appear broken without explanation.
-- [ ] Upload flow is reliable enough for RC candidate smoke pass.
-
 Progress Notes:
 - `2026-03-05` User QA reported misalignment between implemented upload flow and intended bulk workflow.
 - `2026-03-05` Export panel now explains disabled state and carries selected preset values into Advanced mode for tweak-based workflows.
@@ -199,10 +167,6 @@ Task Checklist:
 - [ ] Optimize proxy generation/reuse path for faster first playable frame.
 - [ ] Improve loading feedback during proxy generation with clearer progress messaging.
 - [ ] Re-measure and document post-fix latency vs baseline.
-
-Acceptance Checklist:
-- [ ] Preview readiness has measurable improvement on the same sample set.
-- [ ] Users receive clear progress feedback while waiting.
 
 Progress Notes:
 - `2026-03-05` User QA reported 20-30s preview wait on sub-2GB files; optimization required.

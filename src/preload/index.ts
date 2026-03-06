@@ -79,13 +79,6 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.CLIP_UPDATE, id, values),
   deleteClip: (id: string): Promise<{ success: boolean }> =>
     ipcRenderer.invoke(IPC_CHANNELS.CLIP_DELETE, id),
-  splitClip: (
-    assetId: string,
-    cutPointMs: number,
-    startMs: number,
-    endMs: number
-  ): Promise<{ clip1: unknown; clip2: unknown }> =>
-    ipcRenderer.invoke(IPC_CHANNELS.CLIP_SPLIT, assetId, cutPointMs, startMs, endMs),
 
   // Sequences
   createSequence: (tripId: string, name: string): Promise<unknown> =>

@@ -79,7 +79,6 @@ export const IPC_CHANNELS = {
   CLIP_GET: 'clip:get',
   CLIP_UPDATE: 'clip:update',
   CLIP_DELETE: 'clip:delete',
-  CLIP_SPLIT: 'clip:split',
   // Sequences
   SEQUENCE_CREATE: 'sequence:create',
   SEQUENCE_LIST: 'sequence:list',

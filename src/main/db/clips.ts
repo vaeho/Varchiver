@@ -1,5 +1,5 @@
 // Clip CRUD operations - non-destructive edit references
-// E3-S3.1: Core editing (trim, split, clip extraction)
+// E3-S3.1: Core editing (trim and clip extraction)
 
 import { eq } from 'drizzle-orm'
 import { getDatabase } from './index'
@@ -73,21 +73,6 @@ export function deleteClip(id: string): void {
  */
 export function trimAsset(assetId: string, startMs: number, endMs: number): ClipRow {
   return createClip({ assetId, startMs, endMs })
-}
-
-/**
- * Split: create two clips from one asset at a cut point.
- * If an existing clip is provided, splits within that clip's bounds.
- */
-export function splitAtPoint(
-  assetId: string,
-  cutPointMs: number,
-  existingStartMs: number = 0,
-  existingEndMs: number
-): [ClipRow, ClipRow] {
-  const clip1 = createClip({ assetId, startMs: existingStartMs, endMs: cutPointMs })
-  const clip2 = createClip({ assetId, startMs: cutPointMs, endMs: existingEndMs })
-  return [clip1, clip2]
 }
 
 /**

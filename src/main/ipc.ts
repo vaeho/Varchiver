@@ -40,7 +40,6 @@ import {
   getClip,
   updateClip,
   deleteClip,
-  splitAtPoint,
   type CreateClipInput,
 } from './db/clips'
 import {
@@ -243,20 +242,6 @@ export function registerIpcHandlers(): void {
     deleteClip(id)
     return { success: true }
   })
-
-  ipcMain.handle(
-    IPC_CHANNELS.CLIP_SPLIT,
-    (
-      _event,
-      assetId: string,
-      cutPointMs: number,
-      startMs: number,
-      endMs: number
-    ) => {
-      const [clip1, clip2] = splitAtPoint(assetId, cutPointMs, startMs, endMs)
-      return { clip1, clip2 }
-    }
-  )
 
   // Sequences
   ipcMain.handle(
