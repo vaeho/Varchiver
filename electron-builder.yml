@@ -15,6 +15,7 @@ publish:
   owner: vakho
   repo: Varchiver
 mac:
+  icon: build/icon.icns
   category: public.app-category.video
   target:
     - target: dmg
@@ -27,6 +28,7 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   notarize: false
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
