@@ -27,9 +27,14 @@ export const assets = sqliteTable('assets', {
   tripId: text('trip_id')
     .notNull()
     .references(() => trips.id, { onDelete: 'cascade' }),
+  originType: text('origin_type', { enum: ['source', 'clip', 'compilation'] })
+    .notNull()
+    .default('source'),
   kind: text('kind', { enum: ['raw', 'highlight'] })
     .notNull()
     .default('raw'),
+  sourceAssetId: text('source_asset_id'),
+  clipId: text('clip_id'),
   storageMode: text('storage_mode', { enum: ['reference', 'managed_copy'] })
     .notNull()
     .default('reference'),
@@ -55,6 +60,19 @@ export const assets = sqliteTable('assets', {
   proxyStatus: text('proxy_status', { enum: ['none', 'generating', 'ready', 'error'] })
     .notNull()
     .default('none'),
+  startMs: real('start_ms'),
+  endMs: real('end_ms'),
+  audioMode: text('audio_mode', { enum: ['inherit', 'mute', 'custom'] })
+    .notNull()
+    .default('inherit'),
+  cropRegion: text('crop_region'),
+  zoomPreset: text('zoom_preset'),
+  markedForExport: integer('marked_for_export', { mode: 'boolean' })
+    .notNull()
+    .default(false),
+  markedForUpload: integer('marked_for_upload', { mode: 'boolean' })
+    .notNull()
+    .default(false),
 })
 
 // Clip: non-destructive edit reference to an asset

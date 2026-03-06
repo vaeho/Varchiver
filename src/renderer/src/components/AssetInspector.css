@@ -71,6 +71,12 @@
   gap: 6px;
 }
 
+.inspector-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
 .inspector-action-btn {
   width: 100%;
   padding: 7px 12px;
@@ -97,6 +103,17 @@
 }
 
 .inspector-action-btn--accent:hover {
+  background: var(--color-accent-default);
+  color: #ffffff;
+}
+
+.inspector-action-btn--active {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+  border-color: transparent;
+}
+
+.inspector-action-btn--active:hover {
   background: var(--color-accent-default);
   color: #ffffff;
 }

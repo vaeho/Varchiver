@@ -6,7 +6,10 @@ import './AssetInspector.css'
 interface Asset {
   id: string
   tripId: string
+  originType: 'source' | 'clip' | 'compilation'
   kind: 'raw' | 'highlight'
+  sourceAssetId: string | null
+  clipId: string | null
   storageMode: string
   sourcePath: string
   managedPath: string | null
@@ -21,6 +24,13 @@ interface Asset {
   status: string
   capturedAt: string | null
   importedAt: string
+  startMs: number | null
+  endMs: number | null
+  audioMode: 'inherit' | 'mute' | 'custom'
+  cropRegion: string | null
+  zoomPreset: string | null
+  markedForExport: boolean
+  markedForUpload: boolean
 }
 
 interface AssetInspectorProps {
@@ -28,6 +38,8 @@ interface AssetInspectorProps {
   onRelink?: (assetId: string) => void
   onDelete?: (assetId: string) => void
   onToggleKind?: (assetId: string, newKind: 'raw' | 'highlight') => void
+  onToggleMarkedForExport?: (assetId: string, nextValue: boolean) => void
+  onToggleMarkedForUpload?: (assetId: string, nextValue: boolean) => void
   onEdit?: () => void
 }
 
@@ -66,7 +78,15 @@ function InfoRow({ label, value, className = '' }: { label: string; value: strin
   )
 }
 
-export function AssetInspector({ asset, onRelink, onDelete, onToggleKind, onEdit }: AssetInspectorProps) {
+export function AssetInspector({
+  asset,
+  onRelink,
+  onDelete,
+  onToggleKind,
+  onToggleMarkedForExport,
+  onToggleMarkedForUpload,
+  onEdit,
+}: AssetInspectorProps) {
   if (!asset) {
     return (
       <div className="inspector-empty">
@@ -88,8 +108,20 @@ export function AssetInspector({ asset, onRelink, onDelete, onToggleKind, onEdit
           value={isMissing ? 'Missing' : 'Ready'}
           className={isMissing ? 'text-error' : 'text-success'}
         />
+        <InfoRow
+          label="Type"
+          value={
+            asset.originType === 'clip'
+              ? 'Clip'
+              : asset.originType === 'compilation'
+                ? 'Compilation'
+                : 'Source'
+          }
+        />
         <InfoRow label="Category" value={asset.kind === 'raw' ? 'Raw' : 'Highlight'} />
         <InfoRow label="Storage" value={asset.storageMode === 'reference' ? 'Reference' : 'Managed Copy'} />
+        <InfoRow label="Marked Export" value={asset.markedForExport ? 'Yes' : 'No'} />
+        <InfoRow label="Marked Upload" value={asset.markedForUpload ? 'Yes' : 'No'} />
       </div>
 
       <div className="inspector-section">
@@ -122,7 +154,7 @@ export function AssetInspector({ asset, onRelink, onDelete, onToggleKind, onEdit
             className="inspector-action-btn inspector-action-btn--accent"
             onClick={onEdit}
           >
-            Edit Clips
+            {asset.originType === 'clip' ? 'Edit Clip' : 'Edit Clips'}
           </button>
         )}
         <button
@@ -131,6 +163,20 @@ export function AssetInspector({ asset, onRelink, onDelete, onToggleKind, onEdit
         >
           {asset.kind === 'raw' ? 'Mark as Highlight' : 'Mark as Raw'}
         </button>
+        <div className="inspector-action-row">
+          <button
+            className={`inspector-action-btn ${asset.markedForExport ? 'inspector-action-btn--active' : ''}`}
+            onClick={() => onToggleMarkedForExport?.(asset.id, !asset.markedForExport)}
+          >
+            {asset.markedForExport ? 'Clear Export Mark' : 'Mark for Export'}
+          </button>
+          <button
+            className={`inspector-action-btn ${asset.markedForUpload ? 'inspector-action-btn--active' : ''}`}
+            onClick={() => onToggleMarkedForUpload?.(asset.id, !asset.markedForUpload)}
+          >
+            {asset.markedForUpload ? 'Clear Upload Mark' : 'Mark for Upload'}
+          </button>
+        </div>
         {isMissing && (
           <button
             className="inspector-action-btn inspector-action-btn--accent"

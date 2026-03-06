@@ -17,6 +17,16 @@ import { formatFFmpegError } from '../errors'
 
 const execFileAsync = promisify(execFile)
 
+interface EditableMediaSegment {
+  id: string
+  assetId: string
+  startMs: number
+  endMs: number
+  audioMode: string
+  cropRegion: string | null
+  zoomPreset: string | null
+}
+
 export interface ExportOptions {
   sourceType: 'clip' | 'asset' | 'sequence'
   sourceId: string
@@ -66,6 +76,18 @@ function buildFilters(clip: ClipRow, sourceWidth: number, sourceHeight: number):
   }
 
   return filters
+}
+
+function buildAssetSegment(assetId: string, asset: ReturnType<typeof getAsset>): EditableMediaSegment {
+  return {
+    id: assetId,
+    assetId,
+    startMs: asset?.startMs ?? 0,
+    endMs: asset?.endMs ?? asset?.durationMs ?? 0,
+    audioMode: asset?.audioMode ?? 'inherit',
+    cropRegion: asset?.cropRegion ?? null,
+    zoomPreset: asset?.zoomPreset ?? null,
+  }
 }
 
 /**
@@ -122,16 +144,21 @@ function buildResolutionFilter(
  * Export a single clip to a file.
  */
 async function exportClip(
-  clip: ClipRow,
+  clip: EditableMediaSegment,
   options: ExportOptions
 ): Promise<ExportResult> {
-  const asset = getAsset(clip.assetId)
-  if (!asset) return { success: false, error: 'Asset not found' }
+  const clipAsset = getAsset(clip.assetId)
+  if (!clipAsset) return { success: false, error: 'Asset not found' }
+
+  const sourceAsset = clipAsset.sourceAssetId
+    ? getAsset(clipAsset.sourceAssetId)
+    : clipAsset
+  if (!sourceAsset) return { success: false, error: 'Source asset not found' }
 
   const effectivePath =
-    asset.storageMode === 'managed_copy' && asset.managedPath
-      ? asset.managedPath
-      : asset.sourcePath
+    sourceAsset.storageMode === 'managed_copy' && sourceAsset.managedPath
+      ? sourceAsset.managedPath
+      : sourceAsset.sourcePath
 
   if (!existsSync(effectivePath)) {
     return { success: false, error: 'Source file missing' }
@@ -166,17 +193,17 @@ async function exportClip(
   const filters: string[] = []
 
   // Edit filters (crop, zoom)
-  const editFilters = buildFilters(clip, asset.width, asset.height)
+  const editFilters = buildFilters(clip as ClipRow, sourceAsset.width, sourceAsset.height)
   filters.push(...editFilters)
 
   // Resolution filter
-  const resFilter = buildResolutionFilter(targetRes, asset.width, asset.height)
+  const resFilter = buildResolutionFilter(targetRes, sourceAsset.width, sourceAsset.height)
   if (resFilter) filters.push(resFilter)
 
   // FPS cap
-  if (fpsMode === 'cap60' && asset.fps > 60) {
+  if (fpsMode === 'cap60' && sourceAsset.fps > 60) {
     filters.push('fps=60')
-  } else if (fpsMode === 'cap30' && asset.fps > 30) {
+  } else if (fpsMode === 'cap30' && sourceAsset.fps > 30) {
     filters.push('fps=30')
   }
 
@@ -221,19 +248,18 @@ async function exportAsset(
   const asset = getAsset(assetId)
   if (!asset) return { success: false, error: 'Asset not found' }
 
-  // Create a virtual full-duration clip
-  const virtualClip: ClipRow = {
-    id: 'virtual',
-    assetId,
-    startMs: 0,
-    endMs: asset.durationMs,
-    playbackSpeed: 1.0,
-    audioMode: 'inherit',
-    audioMuteRanges: null,
-    cropRegion: null,
-    zoomPreset: null,
-    createdAt: new Date().toISOString(),
-  }
+  // Imported assets export full duration; derived clip assets reuse their mirrored edit state.
+  const virtualClip =
+    asset.originType === 'source'
+      ? buildAssetSegment(assetId, {
+          ...asset,
+          startMs: 0,
+          endMs: asset.durationMs,
+          audioMode: 'inherit',
+          cropRegion: null,
+          zoomPreset: null,
+        })
+      : buildAssetSegment(assetId, asset)
 
   return exportClip(virtualClip, options)
 }

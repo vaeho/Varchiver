@@ -1,11 +1,12 @@
 // Asset CRUD operations
 // E2-S2.1: Import and asset management
 
-import { eq, and } from 'drizzle-orm'
-import { getDatabase } from './index'
+import { and, eq } from 'drizzle-orm'
+import { getDatabase, getSqlite } from './index'
 import { assets } from './schema'
 import { randomUUID } from 'crypto'
 import type { MediaMetadata } from '../../shared/types'
+import { getClip } from './clips'
 
 export type AssetRow = typeof assets.$inferSelect
 
@@ -14,6 +15,7 @@ export interface CreateAssetInput {
   sourcePath: string
   storageMode: 'reference' | 'managed_copy'
   managedPath?: string
+  originType?: 'source' | 'clip' | 'compilation'
   kind?: 'raw' | 'highlight'
   metadata?: MediaMetadata
 }
@@ -23,7 +25,13 @@ export function createAsset(input: CreateAssetInput): AssetRow {
   const existing = db
     .select()
     .from(assets)
-    .where(and(eq(assets.tripId, input.tripId), eq(assets.sourcePath, input.sourcePath)))
+    .where(
+      and(
+        eq(assets.tripId, input.tripId),
+        eq(assets.sourcePath, input.sourcePath),
+        eq(assets.originType, 'source')
+      )
+    )
     .get()
   if (existing) return existing
 
@@ -34,6 +42,7 @@ export function createAsset(input: CreateAssetInput): AssetRow {
     .values({
       id,
       tripId: input.tripId,
+      originType: input.originType || 'source',
       sourcePath: input.sourcePath,
       storageMode: input.storageMode,
       managedPath: input.managedPath || null,
@@ -65,6 +74,11 @@ export function getAsset(id: string): AssetRow | undefined {
   return db.select().from(assets).where(eq(assets.id, id)).get()
 }
 
+export function getAssetByClipId(clipId: string): AssetRow | undefined {
+  const db = getDatabase()
+  return db.select().from(assets).where(eq(assets.clipId, clipId)).get()
+}
+
 export function updateAsset(
   id: string,
   values: Partial<Omit<AssetRow, 'id' | 'tripId' | 'importedAt'>>
@@ -82,7 +96,19 @@ export function updateAsset(
 
 export function deleteAsset(id: string): void {
   const db = getDatabase()
+  const sqlite = getSqlite()
+  const asset = getAsset(id)
+  if (!asset) return
+
+  if (asset.originType === 'source') {
+    db.delete(assets).where(eq(assets.sourceAssetId, id)).run()
+  }
+
   db.delete(assets).where(eq(assets.id, id)).run()
+
+  if (asset.clipId) {
+    sqlite.prepare('DELETE FROM clips WHERE id = ?').run(asset.clipId)
+  }
 }
 
 export function updateAssetStatus(
@@ -91,6 +117,7 @@ export function updateAssetStatus(
 ): void {
   const db = getDatabase()
   db.update(assets).set({ status }).where(eq(assets.id, id)).run()
+  db.update(assets).set({ status }).where(eq(assets.sourceAssetId, id)).run()
 }
 
 export function updateProxyStatus(
@@ -106,9 +133,83 @@ export function updateProxyStatus(
 
 export function relinkAsset(id: string, newSourcePath: string): AssetRow | undefined {
   const db = getDatabase()
+  const asset = getAsset(id)
+  if (!asset) return undefined
+
   db.update(assets)
     .set({ sourcePath: newSourcePath, status: 'ready' })
     .where(eq(assets.id, id))
     .run()
+
+  if (asset.originType === 'source') {
+    db.update(assets)
+      .set({ sourcePath: newSourcePath, status: 'ready' })
+      .where(eq(assets.sourceAssetId, id))
+      .run()
+  }
+
   return db.select().from(assets).where(eq(assets.id, id)).get()
+}
+
+export function syncDerivedAssetForClip(clipId: string): AssetRow {
+  const db = getDatabase()
+  const clip = getClip(clipId)
+  if (!clip) {
+    throw new Error('Clip not found')
+  }
+
+  const sourceAsset = getAsset(clip.assetId)
+  if (!sourceAsset) {
+    throw new Error('Source asset not found')
+  }
+
+  const existing = getAssetByClipId(clipId)
+  const durationMs = Math.max(0, clip.endMs - clip.startMs)
+
+  const values: Omit<AssetRow, 'id'> = {
+    tripId: sourceAsset.tripId,
+    originType: 'clip',
+    kind: 'highlight',
+    sourceAssetId: sourceAsset.id,
+    clipId: clip.id,
+    storageMode: sourceAsset.storageMode,
+    sourcePath: sourceAsset.sourcePath,
+    managedPath: sourceAsset.managedPath,
+    durationMs,
+    width: sourceAsset.width,
+    height: sourceAsset.height,
+    fps: sourceAsset.fps,
+    codec: sourceAsset.codec,
+    audioCodec: sourceAsset.audioCodec,
+    bitrate: sourceAsset.bitrate,
+    fileSize: sourceAsset.fileSize,
+    capturedAt: sourceAsset.capturedAt,
+    importedAt: existing?.importedAt || new Date().toISOString(),
+    status: sourceAsset.status,
+    thumbnailPath: sourceAsset.thumbnailPath,
+    proxyPath: sourceAsset.proxyPath,
+    proxyStatus: sourceAsset.proxyStatus,
+    startMs: clip.startMs,
+    endMs: clip.endMs,
+    audioMode: clip.audioMode,
+    cropRegion: clip.cropRegion,
+    zoomPreset: clip.zoomPreset,
+    markedForExport: existing?.markedForExport || false,
+    markedForUpload: existing?.markedForUpload || false,
+  }
+
+  if (existing) {
+    db.update(assets).set(values).where(eq(assets.id, existing.id)).run()
+    return db.select().from(assets).where(eq(assets.id, existing.id)).get()!
+  }
+
+  const id = randomUUID()
+  db.insert(assets)
+    .values({
+      id,
+      ...values,
+    })
+    .run()
+
+  return db.select().from(assets).where(eq(assets.id, id)).get()!
 }

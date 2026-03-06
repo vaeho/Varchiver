@@ -9,6 +9,7 @@ import { join } from 'path'
 import { app } from 'electron'
 import { getDbPath } from '../paths'
 import * as schema from './schema'
+import { syncDerivedAssetForClip } from './assets'
 
 let _db: ReturnType<typeof drizzle> | null = null
 let _sqlite: Database.Database | null = null
@@ -54,6 +55,7 @@ export function initDatabase(): ReturnType<typeof drizzle> {
   }
 
   repairDuplicateAssetsAndEnforceUniqueness()
+  backfillDerivedClipAssets()
 
   // Ensure settings row exists
   ensureDefaultSettings()
@@ -69,6 +71,7 @@ function repairDuplicateAssetsAndEnforceUniqueness(): void {
       `
       SELECT trip_id AS tripId, source_path AS sourcePath, COUNT(*) AS count
       FROM assets
+      WHERE origin_type = 'source'
       GROUP BY trip_id, source_path
       HAVING COUNT(*) > 1
       `
@@ -116,9 +119,36 @@ function repairDuplicateAssetsAndEnforceUniqueness(): void {
     console.log(`[DB] Repaired ${duplicateGroups.length} duplicate asset source group(s)`)
   }
 
+  sqlite.exec('DROP INDEX IF EXISTS idx_assets_trip_source_unique')
   sqlite.exec(
-    'CREATE UNIQUE INDEX IF NOT EXISTS idx_assets_trip_source_unique ON assets (trip_id, source_path)'
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_assets_trip_source_unique ON assets (trip_id, source_path) WHERE origin_type = 'source'"
   )
+}
+
+function backfillDerivedClipAssets(): void {
+  const sqlite = getSqlite()
+  const clipIds = sqlite
+    .prepare(
+      `
+      SELECT clips.id AS clipId
+      FROM clips
+      LEFT JOIN assets ON assets.clip_id = clips.id
+      WHERE assets.id IS NULL
+      `
+    )
+    .all() as { clipId: string }[]
+
+  for (const { clipId } of clipIds) {
+    try {
+      syncDerivedAssetForClip(clipId)
+    } catch (err) {
+      console.error(`[DB] Failed to backfill derived asset for clip ${clipId}:`, err)
+    }
+  }
+
+  if (clipIds.length > 0) {
+    console.log(`[DB] Backfilled ${clipIds.length} derived clip asset(s)`)
+  }
 }
 
 function ensureDefaultSettings(): void {

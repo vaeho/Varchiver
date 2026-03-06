@@ -32,6 +32,7 @@ import {
   deleteAsset,
   updateAsset,
   updateProxyStatus,
+  syncDerivedAssetForClip,
 } from './db/assets'
 import { generateProxy } from './ffmpeg/proxy'
 import {
@@ -175,6 +176,17 @@ export function registerIpcHandlers(): void {
       return updateAsset(id, { kind })
     }
   )
+
+  ipcMain.handle(
+    IPC_CHANNELS.ASSET_UPDATE,
+    (_event, id: string, values: Record<string, unknown>) => {
+      return updateAsset(id, values)
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.ASSET_SYNC_FROM_CLIP, (_event, clipId: string) => {
+    return syncDerivedAssetForClip(clipId)
+  })
 
   // Thumbnails
   ipcMain.handle(

@@ -7,6 +7,9 @@ import './ClipEditor.css'
 interface Asset {
   id: string
   tripId: string
+  originType: 'source' | 'clip' | 'compilation'
+  sourceAssetId: string | null
+  clipId: string | null
   sourcePath: string
   managedPath: string | null
   storageMode: string
@@ -18,6 +21,13 @@ interface Asset {
   status: string
   proxyPath: string | null
   proxyStatus: string
+  startMs: number | null
+  endMs: number | null
+  audioMode: 'inherit' | 'mute' | 'custom'
+  cropRegion: string | null
+  zoomPreset: string | null
+  markedForExport: boolean
+  markedForUpload: boolean
 }
 
 interface Clip {
@@ -34,7 +44,8 @@ interface Clip {
 interface ClipEditorProps {
   asset: Asset
   onBack: () => void
-  onClipsChanged?: () => void
+  onClipsChanged?: () => void | Promise<void>
+  initialSelectedClipId?: string | null
 }
 
 function VolumeOnIcon() {
@@ -261,7 +272,7 @@ function Timeline({
   )
 }
 
-export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
+export function ClipEditor({ asset, onBack, onClipsChanged, initialSelectedClipId = null }: ClipEditorProps) {
   const [clips, setClips] = useState<Clip[]>([])
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null)
   const [trimStart, setTrimStart] = useState(0)
@@ -365,7 +376,7 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
     setTrimStart(0)
     setTrimEnd(asset.durationMs)
     setPlayheadMs(0)
-    setSelectedClipId(null)
+    setSelectedClipId(initialSelectedClipId)
     setAudioMode('inherit')
     setCropEnabled(false)
     setFramingPreset('source')
@@ -379,7 +390,7 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
     setZoomInputValue('100')
     setIsZoomInputFocused(false)
     autoRecoveryTried.current = false
-  }, [asset.id, asset.durationMs, asset.width, asset.height])
+  }, [asset.id, asset.durationMs, asset.width, asset.height, initialSelectedClipId])
 
   useEffect(() => {
     if (!isZoomInputFocused) {
@@ -435,6 +446,12 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
   }, [applyCropRegion, asset.height, asset.width])
 
   // When selecting a clip, load its trim range and edit params
+  useEffect(() => {
+    if (initialSelectedClipId) {
+      setSelectedClipId(initialSelectedClipId)
+    }
+  }, [initialSelectedClipId])
+
   useEffect(() => {
     if (selectedClipId) {
       const clip = clips.find((c) => c.id === selectedClipId)
@@ -671,9 +688,11 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
   }
 
   const handleCreateClip = async () => {
-    await window.electron.createClip(buildClipParams() as never)
+    const createdClip = (await window.electron.createClip(buildClipParams() as never)) as Clip
+    await window.electron.syncAssetFromClip(createdClip.id)
+    setSelectedClipId(createdClip.id)
     loadClips()
-    onClipsChanged?.()
+    await onClipsChanged?.()
   }
 
   const handlePreviewSelection = async () => {
@@ -715,7 +734,7 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
       resetEditorSelection()
     }
     loadClips()
-    onClipsChanged?.()
+    await onClipsChanged?.()
   }
 
   const handleUpdateClip = async () => {
@@ -729,8 +748,9 @@ export function ClipEditor({ asset, onBack, onClipsChanged }: ClipEditorProps) {
         ? JSON.stringify({ x: cropX, y: cropY, width: cropW, height: cropH })
         : null,
     })
+    await window.electron.syncAssetFromClip(selectedClipId)
     loadClips()
-    onClipsChanged?.()
+    await onClipsChanged?.()
   }
 
   const selectedClip = selectedClipId ? clips.find((clip) => clip.id === selectedClipId) : null

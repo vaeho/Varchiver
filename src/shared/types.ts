@@ -70,6 +70,8 @@ export const IPC_CHANNELS = {
   ASSET_GET: 'asset:get',
   ASSET_DELETE: 'asset:delete',
   ASSET_UPDATE_KIND: 'asset:updateKind',
+  ASSET_UPDATE: 'asset:update',
+  ASSET_SYNC_FROM_CLIP: 'asset:syncFromClip',
   // Thumbnails
   THUMBNAIL_GENERATE: 'thumbnail:generate',
   THUMBNAIL_GET_PATH: 'thumbnail:getPath',

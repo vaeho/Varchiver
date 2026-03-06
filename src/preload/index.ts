@@ -61,6 +61,10 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.ASSET_DELETE, id),
   updateAssetKind: (id: string, kind: 'raw' | 'highlight'): Promise<unknown> =>
     ipcRenderer.invoke(IPC_CHANNELS.ASSET_UPDATE_KIND, id, kind),
+  updateAsset: (id: string, values: Record<string, unknown>): Promise<unknown> =>
+    ipcRenderer.invoke(IPC_CHANNELS.ASSET_UPDATE, id, values),
+  syncAssetFromClip: (clipId: string): Promise<unknown> =>
+    ipcRenderer.invoke(IPC_CHANNELS.ASSET_SYNC_FROM_CLIP, clipId),
 
   // Clips
   createClip: (input: {

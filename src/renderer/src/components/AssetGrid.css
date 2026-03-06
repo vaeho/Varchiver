@@ -13,6 +13,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   padding: 8px 16px;
   border-bottom: 1px solid var(--color-panel-divider);
   flex-shrink: 0;
@@ -57,6 +58,7 @@
 .asset-grid-filters {
   display: flex;
   gap: 2px;
+  flex-wrap: wrap;
 }
 
 .asset-filter-btn {
@@ -134,7 +136,7 @@
   position: absolute;
   top: 34px;
   right: 0;
-  min-width: 168px;
+  min-width: 196px;
   padding: 6px;
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-border-subtle);
@@ -165,6 +167,21 @@
   border-color: rgba(248, 113, 113, 0.55);
   background: rgba(248, 113, 113, 0.08);
   color: var(--color-status-error);
+}
+
+.asset-actions-menu-section {
+  padding: 6px 10px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+}
+
+.asset-actions-menu-divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--color-panel-divider);
 }
 
 /* Import report */
@@ -325,6 +342,23 @@
 .asset-card-badge--highlight {
   background: rgba(79, 110, 245, 0.9);
   color: #ffffff;
+}
+
+.asset-card-badge--clip {
+  left: auto;
+  right: 4px;
+  background: rgba(17, 24, 39, 0.82);
+  color: #ffffff;
+}
+
+.asset-card-badge--export {
+  background: rgba(20, 184, 166, 0.92);
+  color: #06281f;
+}
+
+.asset-card-badge--upload {
+  background: rgba(251, 191, 36, 0.95);
+  color: #2a1600;
 }
 
 .asset-card-info {

@@ -2,7 +2,7 @@
 // E3-S3.1: Core editing (trim and clip extraction)
 
 import { eq } from 'drizzle-orm'
-import { getDatabase } from './index'
+import { getDatabase, getSqlite } from './index'
 import { clips } from './schema'
 import { randomUUID } from 'crypto'
 
@@ -65,6 +65,7 @@ export function updateClip(
 
 export function deleteClip(id: string): void {
   const db = getDatabase()
+  getSqlite().prepare('DELETE FROM assets WHERE clip_id = ?').run(id)
   db.delete(clips).where(eq(clips.id, id)).run()
 }
 

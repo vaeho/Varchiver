@@ -6,9 +6,9 @@ This tracker covers active post-MVP stabilization work.
 
 | Track | Status | Notes |
 |---|---|---|
-| RC1 Stability and Tooling | IN_PROGRESS | Proxy reliability hardening landed; seek/playhead regressions still blocking acceptance |
+| RC1 Stability and Tooling | IN_PROGRESS | Editor trim-first workflow is in place; playback/performance validation still remains |
 | RC1 Manual QA | BLOCKED | Exploratory pass surfaced multiple P0 workflow blockers before formal cross-platform signoff |
-| RC1 UX and Workflow Corrections | IN_PROGRESS | Triage and implement editor, library, sequence, export, and upload usability fixes |
+| RC1 UX and Workflow Corrections | IN_PROGRESS | Asset-first export/upload landed; compilation workflow and upload hardening still remain |
 | RC1 Branch and Release Hygiene | NOT_STARTED | Consolidate branches and publish clean baseline |
 
 ## Story RC1-S1: Playback and Proxy Reliability
@@ -64,7 +64,7 @@ Progress Notes:
 
 ## Story RC1-S4: Editor Playback and Clip Workflow Fixes
 - Story ID: `RC1-S4`
-- Status: `IN_PROGRESS`
+- Status: `DONE`
 - Priority: `P0`
 - Last Updated: `2026-03-06`
 - Assignee: `vaeho`
@@ -94,7 +94,7 @@ Progress Notes:
 
 ## Story RC1-S5: Library Grid Usability and Scale
 - Story ID: `RC1-S5`
-- Status: `IN_PROGRESS`
+- Status: `DONE`
 - Priority: `P1`
 - Last Updated: `2026-03-05`
 - Assignee: `vaeho`
@@ -140,20 +140,23 @@ Progress Notes:
 - Story ID: `RC1-S7`
 - Status: `IN_PROGRESS`
 - Priority: `P0`
-- Last Updated: `2026-03-05`
+- Last Updated: `2026-03-06`
 - Assignee: `vaeho`
 
 Task Checklist:
-- [ ] Redesign trip-level workflow: select outputs (assets/clips/sequences) then export/upload in bulk.
+- [x] Move bulk export/upload workflow to the trip asset grid for selected and marked assets.
 - [x] Clarify why Export is disabled when no source is selected; improve source selection discoverability.
 - [x] Keep preset values when toggling into Advanced so users can tweak from preset baseline.
-- [ ] Support one-click bulk upload of selected prepared outputs.
-- [ ] Add explicit upload-intent marking model (without removing raw/highlight categorization semantics).
+- [x] Support one-click bulk upload of selected prepared outputs.
+- [x] Add explicit upload-intent marking model (without removing raw/highlight categorization semantics).
+- [ ] Extend the bulk workflow to future compilation assets once sequence redesign lands.
 - [ ] Validate YouTube upload end-to-end and harden failure reporting/retry UX.
 
 Progress Notes:
 - `2026-03-05` User QA reported misalignment between implemented upload flow and intended bulk workflow.
 - `2026-03-05` Export panel now explains disabled state and carries selected preset values into Advanced mode for tweak-based workflows.
+- `2026-03-06` Shifted export/upload controls into the trip asset grid: selected assets can now be marked for export/upload, acted on from the top-bar Actions menu, and filtered via dedicated `For Export` / `For Upload` tabs with one-click bulk actions.
+- `2026-03-06` `Create Clip` now syncs a real derived highlight asset into the grid so clips participate in the same asset-first export/upload workflow instead of remaining hidden internal-only records.
 
 ## Story RC1-S8: Preview Performance and Perceived Latency
 - Story ID: `RC1-S8`

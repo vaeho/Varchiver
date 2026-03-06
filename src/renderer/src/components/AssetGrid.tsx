@@ -9,23 +9,41 @@ import './AssetGrid.css'
 interface Asset {
   id: string
   tripId: string
+  originType: 'source' | 'clip' | 'compilation'
   kind: 'raw' | 'highlight'
+  sourceAssetId: string | null
+  clipId: string | null
   storageMode: string
   sourcePath: string
+  managedPath: string | null
   durationMs: number
   width: number
   height: number
   fps: number
   codec: string
+  audioCodec: string | null
+  bitrate: number
   fileSize: number
   status: string
   thumbnailPath: string | null
+  capturedAt: string | null
   importedAt: string
+  proxyPath: string | null
+  proxyStatus: string
+  startMs: number | null
+  endMs: number | null
+  audioMode: 'inherit' | 'mute' | 'custom'
+  cropRegion: string | null
+  zoomPreset: string | null
+  markedForExport: boolean
+  markedForUpload: boolean
 }
 
 interface AssetGridProps {
   tripId: string
-  onSelectAsset?: (asset: Asset) => void
+  tripName: string
+  tripDate: string | null
+  onSelectAsset?: (asset: Asset | null) => void
   onEditAsset?: (asset: Asset) => void
   selectedAssetId?: string | null
   refreshKey?: number
@@ -60,6 +78,14 @@ function formatResolution(w: number, h: number): string {
   return `${w}x${h}`
 }
 
+function buildAssetLabel(asset: Asset): string {
+  const fileName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || ''
+  if (asset.originType === 'clip' && asset.startMs !== null && asset.endMs !== null) {
+    return `${fileName} (${formatDuration(asset.startMs)} - ${formatDuration(asset.endMs)})`
+  }
+  return fileName
+}
+
 function AssetCard({
   asset,
   selected,
@@ -74,7 +100,33 @@ function AssetCard({
   thumbUrl: string | null
 }) {
   const isMissing = asset.status === 'missing'
-  const fileName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || ''
+  const fileName = buildAssetLabel(asset)
+  const metaSegments = []
+  const leftBadges = []
+
+  if (asset.originType === 'clip' && asset.startMs !== null && asset.endMs !== null) {
+    metaSegments.push(`${formatDuration(asset.durationMs)} clip`)
+  } else if (asset.durationMs > 0) {
+    metaSegments.push(formatDuration(asset.durationMs))
+  }
+
+  const resolution = formatResolution(asset.width, asset.height)
+  if (resolution) metaSegments.push(resolution)
+  if (asset.fps > 0) metaSegments.push(`${Math.round(asset.fps)}fps`)
+  if (asset.fileSize > 0) metaSegments.push(formatFileSize(asset.fileSize))
+
+  if (isMissing) {
+    leftBadges.push({ label: 'Missing', className: 'asset-card-badge--missing' })
+  }
+  if (asset.kind === 'highlight') {
+    leftBadges.push({ label: 'Highlight', className: 'asset-card-badge--highlight' })
+  }
+  if (asset.markedForExport) {
+    leftBadges.push({ label: 'Export', className: 'asset-card-badge--export' })
+  }
+  if (asset.markedForUpload) {
+    leftBadges.push({ label: 'Upload', className: 'asset-card-badge--upload' })
+  }
 
   return (
     <div
@@ -93,24 +145,52 @@ function AssetCard({
         {asset.durationMs > 0 && (
           <span className="asset-card-duration">{formatDuration(asset.durationMs)}</span>
         )}
-        {isMissing && <span className="asset-card-badge asset-card-badge--missing">Missing</span>}
-        {asset.kind === 'highlight' && (
-          <span className="asset-card-badge asset-card-badge--highlight">Highlight</span>
+        {leftBadges.map((badge, index) => (
+          <span
+            key={badge.label}
+            className={`asset-card-badge ${badge.className}`}
+            style={{ top: `${4 + index * 22}px` }}
+          >
+            {badge.label}
+          </span>
+        ))}
+        {asset.originType === 'clip' && (
+          <span className="asset-card-badge asset-card-badge--clip">Clip</span>
         )}
       </div>
       <div className="asset-card-info">
         <span className="asset-card-name" title={fileName}>{fileName}</span>
         <span className="asset-card-meta">
-          {formatResolution(asset.width, asset.height)}
-          {asset.fps > 0 && ` ${Math.round(asset.fps)}fps`}
-          {asset.fileSize > 0 && ` \u00B7 ${formatFileSize(asset.fileSize)}`}
+          {metaSegments.join(' \u00B7 ')}
         </span>
       </div>
     </div>
   )
 }
 
-export function AssetGrid({ tripId, onSelectAsset, onEditAsset, refreshKey }: AssetGridProps) {
+interface ExportRecord {
+  id: string
+  sourceType: string
+  sourceId: string
+  status: string
+  outputPath: string | null
+  createdAt: string
+}
+
+interface ActionNotice {
+  tone: 'success' | 'warning' | 'error'
+  message: string
+}
+
+export function AssetGrid({
+  tripId,
+  tripName,
+  tripDate,
+  onSelectAsset,
+  onEditAsset,
+  selectedAssetId,
+  refreshKey,
+}: AssetGridProps) {
   const [assets, setAssets] = useState<Asset[]>([])
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({})
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -119,18 +199,34 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, refreshKey }: As
   const [showActionsMenu, setShowActionsMenu] = useState(false)
   const [loading, setLoading] = useState(true)
   const [importing, setImporting] = useState(false)
+  const [runningAction, setRunningAction] = useState<'export' | 'upload' | null>(null)
+  const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null)
   const [importResult, setImportResult] = useState<{
     imported: number
     skipped: number
     errors: number
   } | null>(null)
-  const [filter, setFilter] = useState<'all' | 'raw' | 'highlight'>('all')
+  const [filter, setFilter] = useState<'all' | 'raw' | 'highlight' | 'markedExport' | 'markedUpload'>('all')
   const actionsMenuRef = useRef<HTMLDivElement>(null)
   const actionsButtonRef = useRef<HTMLButtonElement>(null)
   const filteredAssets = useMemo(
-    () => (filter === 'all' ? assets : assets.filter((a) => a.kind === filter)),
+    () => {
+      if (filter === 'all') return assets
+      if (filter === 'markedExport') return assets.filter((a) => a.markedForExport)
+      if (filter === 'markedUpload') return assets.filter((a) => a.markedForUpload)
+      return assets.filter((a) => a.kind === filter)
+    },
     [assets, filter]
   )
+  const selectedAssets = useMemo(
+    () => assets.filter((asset) => selectedIds.has(asset.id)),
+    [assets, selectedIds]
+  )
+  const canMarkSelectedAsHighlight = selectedAssets.some((asset) => asset.kind !== 'highlight')
+  const selectedNeedsExportMark = selectedAssets.some((asset) => !asset.markedForExport)
+  const selectedNeedsUploadMark = selectedAssets.some((asset) => !asset.markedForUpload)
+  const markedForExportCount = assets.filter((asset) => asset.markedForExport).length
+  const markedForUploadCount = assets.filter((asset) => asset.markedForUpload).length
 
   const loadAssets = useCallback(async () => {
     if (!tripId) return
@@ -138,6 +234,10 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, refreshKey }: As
     try {
       const result = (await window.electron.listAssets(tripId)) as Asset[]
       setAssets(result)
+      if (selectedAssetId) {
+        const freshSelected = result.find((asset) => asset.id === selectedAssetId) || null
+        onSelectAsset?.(freshSelected)
+      }
 
       // Generate thumbnails for any assets that don't have them
       for (const asset of result) {
@@ -154,7 +254,7 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, refreshKey }: As
     } finally {
       setLoading(false)
     }
-  }, [tripId, refreshKey])
+  }, [tripId, selectedAssetId, onSelectAsset, refreshKey])
 
   useEffect(() => {
     loadAssets()
@@ -168,6 +268,15 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, refreshKey }: As
       return next
     })
   }, [assets])
+
+  useEffect(() => {
+    if (!selectedAssetId) return
+    setSelectedIds((prev) => {
+      if (prev.size > 1 || prev.has(selectedAssetId)) return prev
+      return new Set([selectedAssetId])
+    })
+    setAnchorId(selectedAssetId)
+  }, [selectedAssetId])
 
   useEffect(() => {
     if (selectedIds.size === 0 && showActionsMenu) {
@@ -245,7 +354,142 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, refreshKey }: As
     setSelectedIds(new Set())
     setAnchorId(null)
     setShowActionsMenu(false)
-    loadAssets()
+    onSelectAsset?.(null)
+    await loadAssets()
+  }
+
+  const updateSelectedAssets = async (values: Record<string, unknown>) => {
+    const ids = Array.from(selectedIds)
+    if (ids.length === 0) return
+
+    await Promise.all(ids.map((id) => window.electron.updateAsset(id, values)))
+    setShowActionsMenu(false)
+    await loadAssets()
+  }
+
+  const buildUploadTitle = (asset: Asset) => {
+    const datePrefix = tripDate || new Date().toISOString().split('T')[0]
+    const sourceName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || 'Video'
+    if (asset.originType === 'clip' && asset.startMs !== null && asset.endMs !== null) {
+      return `${datePrefix} - ${tripName} - ${sourceName} ${formatDuration(asset.startMs)}-${formatDuration(asset.endMs)}`
+    }
+    return `${datePrefix} - ${tripName} - ${sourceName}`
+  }
+
+  const runExportForAssets = async (targetAssets: Asset[]) => {
+    if (targetAssets.length === 0) return
+
+    setRunningAction('export')
+    setActionNotice(null)
+
+    let successCount = 0
+    let failureCount = 0
+
+    try {
+      for (const asset of targetAssets) {
+        try {
+          const result = await window.electron.runExport(tripId, {
+            sourceType: 'asset',
+            sourceId: asset.id,
+            presetId: 'balanced',
+          } as never)
+
+          if (result.success) {
+            successCount += 1
+          } else {
+            failureCount += 1
+          }
+        } catch {
+          failureCount += 1
+        }
+      }
+
+      setShowActionsMenu(false)
+      setActionNotice({
+        tone: failureCount > 0 ? 'warning' : 'success',
+        message:
+          failureCount > 0
+            ? `Exported ${successCount} asset${successCount === 1 ? '' : 's'} with ${failureCount} failure${failureCount === 1 ? '' : 's'}.`
+            : `Exported ${successCount} asset${successCount === 1 ? '' : 's'}.`,
+      })
+    } finally {
+      setRunningAction(null)
+    }
+  }
+
+  const runUploadForAssets = async (targetAssets: Asset[]) => {
+    if (targetAssets.length === 0) return
+
+    try {
+      const ytStatus = await window.electron.ytStatus()
+      if (!ytStatus.connected) {
+        setActionNotice({
+          tone: 'error',
+          message: 'Connect your YouTube account in Settings before uploading.',
+        })
+        return
+      }
+
+      setRunningAction('upload')
+      setActionNotice(null)
+
+      const exports = (await window.electron.listExports(tripId)) as ExportRecord[]
+      const latestSuccessfulByAsset = new Map<string, ExportRecord>()
+
+      for (const record of exports) {
+        if (record.sourceType !== 'asset' || record.status !== 'success' || !record.outputPath) continue
+        const previous = latestSuccessfulByAsset.get(record.sourceId)
+        if (!previous || previous.createdAt < record.createdAt) {
+          latestSuccessfulByAsset.set(record.sourceId, record)
+        }
+      }
+
+      let queuedCount = 0
+      let missingExports = 0
+
+      for (const asset of targetAssets) {
+        const exportRecord = latestSuccessfulByAsset.get(asset.id)
+        if (!exportRecord) {
+          missingExports += 1
+          continue
+        }
+
+        await window.electron.createUploadJob({
+          exportId: exportRecord.id,
+          title: buildUploadTitle(asset),
+          description: '',
+          visibility: 'unlisted',
+        })
+        queuedCount += 1
+      }
+
+      if (queuedCount === 0) {
+        setActionNotice({
+          tone: 'warning',
+          message: missingExports > 0
+            ? 'Upload needs exported files first. Export the selected assets, then upload.'
+            : 'No assets were ready to upload.',
+        })
+        return
+      }
+
+      const report = await window.electron.runUploadQueue(tripId, tripName, tripDate)
+      setShowActionsMenu(false)
+      setActionNotice({
+        tone: report.failed.length > 0 || report.skipped.length > 0 ? 'warning' : 'success',
+        message:
+          report.failed.length > 0 || report.skipped.length > 0
+            ? `Uploaded ${report.uploaded.length}, failed ${report.failed.length}, skipped ${report.skipped.length}${missingExports > 0 ? `, ${missingExports} need export` : ''}.`
+            : `Uploaded ${report.uploaded.length} asset${report.uploaded.length === 1 ? '' : 's'}${missingExports > 0 ? `, ${missingExports} still need export` : ''}.`,
+      })
+    } catch (err) {
+      setActionNotice({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Upload failed.',
+      })
+    } finally {
+      setRunningAction(null)
+    }
   }
 
   const selectRange = (startId: string, endId: string, additive: boolean) => {
@@ -303,17 +547,44 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, refreshKey }: As
     <div className="asset-grid-container">
       <div className="asset-grid-toolbar">
         <div className="asset-grid-filters">
-          {(['all', 'raw', 'highlight'] as const).map((f) => (
+          {([
+            ['all', `All (${assets.length})`],
+            ['raw', `Raw (${assets.filter((a) => a.kind === 'raw').length})`],
+            ['highlight', `Highlights (${assets.filter((a) => a.kind === 'highlight').length})`],
+            ['markedExport', `For Export (${markedForExportCount})`],
+            ['markedUpload', `For Upload (${markedForUploadCount})`],
+          ] as const).map(([f, label]) => (
             <button
               key={f}
               className={`asset-filter-btn ${filter === f ? 'asset-filter-btn--active' : ''}`}
-              onClick={() => setFilter(f)}
+              onClick={() => {
+                setFilter(f)
+                setActionNotice(null)
+              }}
             >
-              {f === 'all' ? `All (${assets.length})` : `${f.charAt(0).toUpperCase() + f.slice(1)} (${assets.filter((a) => a.kind === f).length})`}
+              {label}
             </button>
           ))}
         </div>
         <div className="asset-grid-actions">
+          {filter === 'markedExport' && markedForExportCount > 0 && (
+            <button
+              className="asset-import-btn"
+              onClick={() => void runExportForAssets(assets.filter((asset) => asset.markedForExport))}
+              disabled={runningAction !== null}
+            >
+              {runningAction === 'export' ? 'Exporting...' : 'Export Marked'}
+            </button>
+          )}
+          {filter === 'markedUpload' && markedForUploadCount > 0 && (
+            <button
+              className="asset-import-btn"
+              onClick={() => void runUploadForAssets(assets.filter((asset) => asset.markedForUpload))}
+              disabled={runningAction !== null}
+            >
+              {runningAction === 'upload' ? 'Uploading...' : 'Upload Marked'}
+            </button>
+          )}
           <button
             className={`asset-select-mode-btn ${selectionMode ? 'asset-select-mode-btn--active' : ''}`}
             onClick={() => setSelectionMode((prev) => !prev)}
@@ -333,6 +604,51 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, refreshKey }: As
             </button>
             {showActionsMenu && selectedIds.size > 0 && (
               <div ref={actionsMenuRef} className="asset-actions-menu">
+                <div className="asset-actions-menu-section">Selection</div>
+                <button
+                  className="asset-actions-menu-btn"
+                  onClick={() => {
+                    void updateSelectedAssets({ kind: canMarkSelectedAsHighlight ? 'highlight' : 'raw' })
+                  }}
+                >
+                  {canMarkSelectedAsHighlight ? 'Mark as Highlight' : 'Mark as Raw'}
+                </button>
+                <div className="asset-actions-menu-divider" />
+                <div className="asset-actions-menu-section">Queue</div>
+                <button
+                  className="asset-actions-menu-btn"
+                  onClick={() => {
+                    void updateSelectedAssets({ markedForExport: selectedNeedsExportMark })
+                  }}
+                >
+                  {selectedNeedsExportMark ? 'Mark for Export' : 'Clear Export Mark'}
+                </button>
+                <button
+                  className="asset-actions-menu-btn"
+                  onClick={() => {
+                    void updateSelectedAssets({ markedForUpload: selectedNeedsUploadMark })
+                  }}
+                >
+                  {selectedNeedsUploadMark ? 'Mark for Upload' : 'Clear Upload Mark'}
+                </button>
+                <div className="asset-actions-menu-divider" />
+                <div className="asset-actions-menu-section">Run</div>
+                <button
+                  className="asset-actions-menu-btn"
+                  onClick={() => {
+                    void runExportForAssets(selectedAssets)
+                  }}
+                >
+                  Export Selected
+                </button>
+                <button
+                  className="asset-actions-menu-btn"
+                  onClick={() => {
+                    void runUploadForAssets(selectedAssets)
+                  }}
+                >
+                  Upload Selected
+                </button>
                 <button
                   className="asset-actions-menu-btn asset-actions-menu-btn--danger"
                   onClick={() => {
@@ -366,6 +682,20 @@ export function AssetGrid({ tripId, onSelectAsset, onEditAsset, refreshKey }: As
           <button
             className="asset-import-report-close"
             onClick={() => setImportResult(null)}
+          >
+            {'\u2715'}
+          </button>
+        </div>
+      )}
+
+      {actionNotice && (
+        <div className="asset-import-report">
+          <span className={actionNotice.tone === 'error' ? 'text-error' : actionNotice.tone === 'warning' ? 'text-warning' : 'text-success'}>
+            {actionNotice.message}
+          </span>
+          <button
+            className="asset-import-report-close"
+            onClick={() => setActionNotice(null)}
           >
             {'\u2715'}
           </button>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { Shell } from './components/Shell'
 import { TripList } from './components/TripList'
@@ -6,9 +6,6 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { AssetGrid } from './components/AssetGrid'
 import { AssetInspector } from './components/AssetInspector'
 import { ClipEditor } from './components/ClipEditor'
-import { SequencePanel } from './components/SequencePanel'
-import { ExportPanel } from './components/ExportPanel'
-import { UploadPanel } from './components/UploadPanel'
 
 interface Trip {
   id: string
@@ -20,7 +17,10 @@ interface Trip {
 interface SelectedAsset {
   id: string
   tripId: string
+  originType: 'source' | 'clip' | 'compilation'
   kind: 'raw' | 'highlight'
+  sourceAssetId: string | null
+  clipId: string | null
   storageMode: string
   sourcePath: string
   managedPath: string | null
@@ -37,29 +37,18 @@ interface SelectedAsset {
   importedAt: string
   proxyPath: string | null
   proxyStatus: string
+  startMs: number | null
+  endMs: number | null
+  audioMode: 'inherit' | 'mute' | 'custom'
+  cropRegion: string | null
+  zoomPreset: string | null
+  markedForExport: boolean
+  markedForUpload: boolean
 }
 
-interface Clip {
-  id: string
-  assetId: string
-  startMs: number
-  endMs: number
-  audioMode: string
-}
-
-interface Sequence {
-  id: string
-  tripId: string
-  name: string
-  createdAt: string
-}
-
-interface ExportRecord {
-  id: string
-  sourceType: string
-  sourceId: string
-  status: string
-  outputPath: string | null
+interface EditingContext {
+  asset: SelectedAsset
+  initialClipId: string | null
 }
 
 function CanvasPlaceholder() {
@@ -82,61 +71,47 @@ function CanvasPlaceholder() {
 export function App(): React.ReactElement {
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
   const [selectedAsset, setSelectedAsset] = useState<SelectedAsset | null>(null)
-  const [editingAsset, setEditingAsset] = useState<SelectedAsset | null>(null)
+  const [editingContext, setEditingContext] = useState<EditingContext | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [gridRefreshKey, setGridRefreshKey] = useState(0)
-  const [clipsRefreshKey, setClipsRefreshKey] = useState(0)
-  const [allClips, setAllClips] = useState<Clip[]>([])
-  const [allSequences, setAllSequences] = useState<Sequence[]>([])
-  const [allExports, setAllExports] = useState<ExportRecord[]>([])
 
-  const handleSelectTrip = (trip: Trip | null) => {
+  const handleSelectTrip = useCallback((trip: Trip | null) => {
     setSelectedTrip(trip)
     setSelectedAsset(null)
-    setEditingAsset(null)
-    setAllClips([])
-    setAllSequences([])
-  }
+    setEditingContext(null)
+  }, [])
 
-  const handleSelectAsset = (asset: unknown) => {
-    setSelectedAsset(asset as SelectedAsset)
-  }
+  const handleSelectAsset = useCallback((asset: SelectedAsset | null) => {
+    setSelectedAsset(asset)
+  }, [])
 
-  const handleEditAsset = (asset: unknown) => {
-    const a = asset as SelectedAsset
-    setEditingAsset(a)
-    setSelectedAsset(a)
+  const handleEditAsset = async (asset: SelectedAsset) => {
+    setSelectedAsset(asset)
+
+    if (asset.originType === 'clip' && asset.sourceAssetId && asset.clipId) {
+      const sourceAsset = (await window.electron.getAsset(asset.sourceAssetId)) as SelectedAsset | null
+      if (sourceAsset) {
+        setEditingContext({ asset: sourceAsset, initialClipId: asset.clipId })
+        return
+      }
+    }
+
+    setEditingContext({ asset, initialClipId: asset.clipId })
   }
 
   const handleBackToGrid = () => {
-    setEditingAsset(null)
+    setEditingContext(null)
   }
 
   const refreshGrid = () => setGridRefreshKey((k) => k + 1)
 
-  const handleClipsChanged = () => {
-    setClipsRefreshKey((k) => k + 1)
-    loadAllClipsAndSequences()
-  }
+  const handleClipsChanged = async () => {
+    refreshGrid()
 
-  const loadAllClipsAndSequences = async () => {
-    if (!selectedTrip) return
-    // Get all assets for the trip, then get clips for each
-    const assets = (await window.electron.listAssets(selectedTrip.id)) as SelectedAsset[]
-    const all: Clip[] = []
-    for (const asset of assets) {
-      const clips = (await window.electron.listClips(asset.id)) as Clip[]
-      all.push(...clips)
+    if (selectedAsset?.id) {
+      const freshAsset = (await window.electron.getAsset(selectedAsset.id)) as SelectedAsset | null
+      setSelectedAsset(freshAsset)
     }
-    setAllClips(all)
-
-    // Load sequences
-    const seqs = (await window.electron.listSequences(selectedTrip.id)) as Sequence[]
-    setAllSequences(seqs)
-
-    // Load exports
-    const exps = (await window.electron.listExports(selectedTrip.id)) as ExportRecord[]
-    setAllExports(exps)
   }
 
   const handleDeleteAsset = async (assetId: string) => {
@@ -144,8 +119,8 @@ export function App(): React.ReactElement {
     if (selectedAsset?.id === assetId) {
       setSelectedAsset(null)
     }
-    if (editingAsset?.id === assetId) {
-      setEditingAsset(null)
+    if (editingContext?.asset.id === assetId) {
+      setEditingContext(null)
     }
     refreshGrid()
   }
@@ -158,8 +133,29 @@ export function App(): React.ReactElement {
     refreshGrid()
   }
 
+  const handleToggleMarkedForExport = async (assetId: string, nextValue: boolean) => {
+    await window.electron.updateAsset(assetId, { markedForExport: nextValue })
+    if (selectedAsset?.id === assetId) {
+      setSelectedAsset((prev) => (prev ? { ...prev, markedForExport: nextValue } : null))
+    }
+    refreshGrid()
+  }
+
+  const handleToggleMarkedForUpload = async (assetId: string, nextValue: boolean) => {
+    await window.electron.updateAsset(assetId, { markedForUpload: nextValue })
+    if (selectedAsset?.id === assetId) {
+      setSelectedAsset((prev) => (prev ? { ...prev, markedForUpload: nextValue } : null))
+    }
+    refreshGrid()
+  }
+
   const handleRelink = async (assetId: string) => {
-    const result = await window.electron.relinkAsset(assetId)
+    const relinkTargetId =
+      selectedAsset?.originType === 'clip' && selectedAsset.sourceAssetId
+        ? selectedAsset.sourceAssetId
+        : assetId
+
+    const result = await window.electron.relinkAsset(relinkTargetId)
     if (result.success && selectedAsset?.id === assetId) {
       setSelectedAsset((prev) => (prev ? { ...prev, status: 'ready' } : null))
     }
@@ -169,12 +165,13 @@ export function App(): React.ReactElement {
   const canvasContent = (() => {
     if (!selectedTrip) return <CanvasPlaceholder />
 
-    if (editingAsset) {
+    if (editingContext) {
       return (
         <ClipEditor
-          asset={editingAsset}
+          asset={editingContext.asset}
           onBack={handleBackToGrid}
           onClipsChanged={handleClipsChanged}
+          initialSelectedClipId={editingContext.initialClipId}
         />
       )
     }
@@ -182,50 +179,27 @@ export function App(): React.ReactElement {
     return (
       <AssetGrid
         tripId={selectedTrip.id}
+        tripName={selectedTrip.name}
+        tripDate={selectedTrip.date}
         onSelectAsset={handleSelectAsset}
-        onEditAsset={handleEditAsset}
+        onEditAsset={(asset) => void handleEditAsset(asset)}
         selectedAssetId={selectedAsset?.id ?? null}
         refreshKey={gridRefreshKey}
       />
     )
   })()
 
-  const inspectorContent = (() => {
-    if (editingAsset && selectedTrip) {
-      return (
-        <div style={{ height: '100%', overflowY: 'auto' }}>
-          <SequencePanel
-            tripId={selectedTrip.id}
-            clips={allClips}
-            refreshKey={clipsRefreshKey}
-          />
-          <ExportPanel
-            tripId={selectedTrip.id}
-            clips={allClips}
-            sequences={allSequences}
-            selectedAssetId={editingAsset.id}
-            onExportComplete={loadAllClipsAndSequences}
-          />
-          <UploadPanel
-            tripId={selectedTrip.id}
-            tripName={selectedTrip.name}
-            tripDate={selectedTrip.date}
-            exports={allExports}
-          />
-        </div>
-      )
-    }
-
-    return (
-      <AssetInspector
-        asset={selectedAsset}
-        onDelete={handleDeleteAsset}
-        onToggleKind={handleToggleKind}
-        onRelink={handleRelink}
-        onEdit={selectedAsset ? () => handleEditAsset(selectedAsset) : undefined}
-      />
-    )
-  })()
+  const inspectorContent = (
+    <AssetInspector
+      asset={selectedAsset}
+      onDelete={handleDeleteAsset}
+      onToggleKind={handleToggleKind}
+      onToggleMarkedForExport={handleToggleMarkedForExport}
+      onToggleMarkedForUpload={handleToggleMarkedForUpload}
+      onRelink={handleRelink}
+      onEdit={selectedAsset ? () => void handleEditAsset(selectedAsset) : undefined}
+    />
+  )
 
   return (
     <ThemeProvider defaultMode="dark">
