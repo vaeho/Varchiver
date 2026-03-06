@@ -131,7 +131,7 @@ export const exports_ = sqliteTable('exports', {
     .references(() => trips.id, { onDelete: 'cascade' }),
   sourceType: text('source_type', { enum: ['clip', 'asset', 'sequence'] }).notNull(),
   sourceId: text('source_id').notNull(),
-  presetId: text('preset_id', { enum: ['high', 'balanced', 'smaller', 'advanced_custom'] })
+  presetId: text('preset_id', { enum: ['high', 'balanced', 'smaller', 'advanced_custom', 'source_original'] })
     .notNull()
     .default('balanced'),
   outputPath: text('output_path'),

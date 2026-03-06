@@ -22,12 +22,13 @@ type Codec = 'h265' | 'h264'
 type FpsMode = 'preserve' | 'cap60' | 'cap30'
 
 export interface UploadLaunchRequest {
-  presetId: PresetId | 'advanced_custom'
+  presetId: PresetId | 'advanced_custom' | 'source_original'
   resolution: string
   bitrateKbps: number
   videoCodec: Codec
   audioCodec: 'aac'
   fps: number | null
+  untouchedAssetMode: 'raw' | 'compress'
   advancedSettings?: {
     resolution: string
     bitrate: number
@@ -69,6 +70,10 @@ function buildAssetLabel(asset: Asset): string {
   return fileName
 }
 
+function isUntouchedAsset(asset: Asset): boolean {
+  return asset.originType === 'source'
+}
+
 function getPresetDefaults(presetId: PresetId): {
   resolution: string
   bitrate: number
@@ -100,6 +105,7 @@ function getRequestedExportSettings(
     videoCodec: effectiveCodec,
     audioCodec: 'aac',
     fps: base.fpsMode === 'cap60' ? 60 : base.fpsMode === 'cap30' ? 30 : null,
+    untouchedAssetMode: 'raw',
     advancedSettings: showAdvanced
       ? {
           resolution: base.resolution,
@@ -131,6 +137,7 @@ export function UploadPreflightDialog({
   const [ytConnected, setYtConnected] = useState(true)
   const [h265Available, setH265Available] = useState(true)
   const [starting, setStarting] = useState(false)
+  const [untouchedAssetMode, setUntouchedAssetMode] = useState<'raw' | 'compress'>('raw')
 
   useEffect(() => {
     if (!visible) return
@@ -145,9 +152,15 @@ export function UploadPreflightDialog({
       setDescription(settings.defaultDescriptionTemplate || '')
       setYtConnected(ytStatus.connected)
       setH265Available(canUseH265)
+      setUntouchedAssetMode('raw')
       setStarting(false)
     })()
   }, [visible])
+
+  const untouchedAssetCount = useMemo(
+    () => assets.filter((asset) => isUntouchedAsset(asset)).length,
+    [assets]
+  )
 
   const requestSettings = useMemo(
     () =>
@@ -184,6 +197,7 @@ export function UploadPreflightDialog({
         ...requestSettings,
         visibility,
         description,
+        untouchedAssetMode,
       })
       onClose()
     } finally {
@@ -313,6 +327,36 @@ export function UploadPreflightDialog({
               </label>
             </div>
           </section>
+
+          {untouchedAssetCount > 0 && (
+            <section className="upload-preflight-section">
+              <h3 className="upload-preflight-section-title">Untouched Assets</h3>
+              <div className="upload-preflight-mode-options">
+                <button
+                  type="button"
+                  className={`upload-preflight-mode-option ${untouchedAssetMode === 'raw' ? 'upload-preflight-mode-option--active' : ''}`}
+                  onClick={() => setUntouchedAssetMode('raw')}
+                  disabled={starting}
+                >
+                  <span className="upload-preflight-mode-title">Upload Original File</span>
+                  <span className="upload-preflight-mode-desc">
+                    Faster for untouched assets. Edited clips and compilations still render first.
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`upload-preflight-mode-option ${untouchedAssetMode === 'compress' ? 'upload-preflight-mode-option--active' : ''}`}
+                  onClick={() => setUntouchedAssetMode('compress')}
+                  disabled={starting}
+                >
+                  <span className="upload-preflight-mode-title">Prepare Compressed Upload</span>
+                  <span className="upload-preflight-mode-desc">
+                    Uses the chosen preset for untouched assets too, which can save bandwidth but takes longer to start.
+                  </span>
+                </button>
+              </div>
+            </section>
+          )}
 
           <section className="upload-preflight-section">
             <div className="upload-preflight-section-head">

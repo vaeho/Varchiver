@@ -16,7 +16,7 @@ import { IPC_CHANNELS, type AppInfo } from '../shared/types'
 import { callWorker, isWorkerRunning } from './worker/manager'
 import { probeFile } from './ffmpeg/wrapper'
 import { generateThumbnailAtPercent } from './ffmpeg/thumbnails'
-import { getAppDataPath, getThumbnailsPath } from './paths'
+import { getAppDataPath, getExportsPath, getThumbnailsPath } from './paths'
 import {
   createTrip,
   listTrips,
@@ -86,7 +86,7 @@ import { exportLogs } from './log-export'
 import { showImportDialog, importFiles } from './import/service'
 import { checkTripIntegrity, relinkAssetFile } from './import/integrity'
 import { join, extname } from 'path'
-import { existsSync } from 'fs'
+import { existsSync, unlinkSync } from 'fs'
 
 function getRequestedExportMetadata(options: ExportOptions): {
   resolution: string | null
@@ -95,6 +95,16 @@ function getRequestedExportMetadata(options: ExportOptions): {
   audioCodec: string | null
   fps: number | null
 } {
+  if (options.presetId === 'source_original') {
+    return {
+      resolution: 'source',
+      bitrateKbps: null,
+      videoCodec: 'source',
+      audioCodec: 'source',
+      fps: null,
+    }
+  }
+
   if (options.presetId === 'advanced_custom' && options.advancedSettings) {
     return {
       resolution: options.advancedSettings.resolution || null,
@@ -460,10 +470,63 @@ export function registerIpcHandlers(): void {
       updateExportProgress(exportRecord.id, 0)
 
       try {
+        if (options.presetId === 'source_original' && options.sourceType === 'asset') {
+          const asset = getAsset(options.sourceId)
+          if (!asset) {
+            updateExportStatus(exportRecord.id, 'failed', undefined, 'Asset not found')
+            return { success: false, error: 'Asset not found', exportId: exportRecord.id }
+          }
+
+          if (asset.originType !== 'source') {
+            updateExportStatus(
+              exportRecord.id,
+              'failed',
+              undefined,
+              'Only untouched source assets can upload without export.'
+            )
+            return {
+              success: false,
+              error: 'Only untouched source assets can upload without export.',
+              exportId: exportRecord.id,
+            }
+          }
+
+          const sourcePath =
+            asset.storageMode === 'managed_copy' && asset.managedPath
+              ? asset.managedPath
+              : asset.sourcePath
+
+          if (!existsSync(sourcePath)) {
+            updateExportStatus(exportRecord.id, 'failed', undefined, 'Source file missing')
+            return { success: false, error: 'Source file missing', exportId: exportRecord.id }
+          }
+
+          updateExportProgress(exportRecord.id, 100)
+          updateExportStatus(exportRecord.id, 'success', sourcePath)
+          return { success: true, outputPath: sourcePath, exportId: exportRecord.id }
+        }
+
         const result = await runExport(exportRecord.id, options, (progress) => {
           updateExportProgress(exportRecord.id, progress)
         })
         if (result.success && result.outputPath && existsSync(result.outputPath)) {
+          if (options.presetId !== 'source_original') {
+            try {
+              await probeFile(result.outputPath)
+            } catch {
+              if (result.outputPath.startsWith(getExportsPath()) && existsSync(result.outputPath)) {
+                try {
+                  unlinkSync(result.outputPath)
+                } catch {
+                  // Ignore cleanup failure for invalid output.
+                }
+              }
+              updateExportProgress(exportRecord.id, 0)
+              updateExportStatus(exportRecord.id, 'failed', undefined, 'Export output file is invalid.')
+              return { success: false, error: 'Export output file is invalid.', exportId: exportRecord.id }
+            }
+          }
+
           if (result.h265Fallback && requestedMetadata.videoCodec === 'h265') {
             updateExportMetadata(exportRecord.id, {
               videoCodec: 'h264',

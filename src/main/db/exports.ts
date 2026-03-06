@@ -17,7 +17,7 @@ export interface CreateExportInput {
   tripId: string
   sourceType: 'clip' | 'asset' | 'sequence'
   sourceId: string
-  presetId: 'high' | 'balanced' | 'smaller' | 'advanced_custom'
+  presetId: 'high' | 'balanced' | 'smaller' | 'advanced_custom' | 'source_original'
   resolution?: string
   videoCodec?: string
   audioCodec?: string

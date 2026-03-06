@@ -11,6 +11,7 @@ import { isConnected } from './oauth'
 import { randomUUID } from 'crypto'
 import { existsSync } from 'fs'
 import { formatYouTubeError } from '../errors'
+import { probeFile } from '../ffmpeg/wrapper'
 
 export type UploadJobRow = typeof uploadJobs.$inferSelect
 export interface UploadJobView extends UploadJobRow {
@@ -55,6 +56,11 @@ const uploadRuntimeState = new Map<string, {
   totalBytes: number
   runtimeState: 'starting' | 'uploading'
 }>()
+
+function isQuotaExceededError(message: string | null | undefined): boolean {
+  const value = (message || '').toLowerCase()
+  return value.includes('quota exceeded') || value.includes('quotaexceeded') || value.includes('daily upload limit')
+}
 
 function setUploadRuntimeState(
   jobId: string,
@@ -248,6 +254,7 @@ export async function runUploadQueue(
     failed: [],
     skipped: [],
   }
+  const attemptedJobIds = new Set<string>()
 
   // Process jobs sequentially for reliability, but keep polling the DB so
   // newly queued jobs join the same active run instead of waiting for another kick.
@@ -264,11 +271,15 @@ export async function runUploadQueue(
     }
 
     const nextJob = listUploadJobs(tripId)
-      .filter((job) => job.status === 'queued' || job.status === 'failed')
+      .filter((job) =>
+        (job.status === 'queued' || job.status === 'failed') &&
+        !attemptedJobIds.has(job.id)
+      )
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0]
 
     if (!nextJob) break
     const job = nextJob
+    attemptedJobIds.add(job.id)
 
     const exportRecord = getExport(job.exportId)
     if (!exportRecord || !exportRecord.outputPath) {
@@ -302,6 +313,25 @@ export async function runUploadQueue(
         reason: 'Export file missing',
       })
       continue
+    }
+
+    if (exportRecord.presetId !== 'source_original') {
+      try {
+        await probeFile(exportRecord.outputPath)
+      } catch {
+        updateExportStatus(exportRecord.id, 'failed', undefined, 'Export file is invalid')
+        updateJobStatus(job.id, 'skipped', {
+          skipReason: 'Export file is invalid',
+          errorMessage: null,
+        })
+        result.skipped.push({
+          jobId: job.id,
+          exportId: job.exportId,
+          title: job.title || 'Untitled',
+          reason: 'Export file is invalid',
+        })
+        continue
+      }
     }
 
     // Run the upload
@@ -397,6 +427,26 @@ export async function runUploadQueue(
 
       instabilityCount++
       onProgress?.(job.id, 'failed')
+
+      if (isQuotaExceededError(errorMsg)) {
+        const pendingQueuedJobs = listUploadJobs(tripId).filter((candidate) => candidate.status === 'queued')
+        for (const pendingJob of pendingQueuedJobs) {
+          attemptedJobIds.add(pendingJob.id)
+          updateJobStatus(pendingJob.id, 'failed', {
+            errorMessage: errorMsg,
+            retryCount: pendingJob.retryCount || 0,
+          })
+          result.failed.push({
+            jobId: pendingJob.id,
+            exportId: pendingJob.exportId,
+            title: pendingJob.title || 'Untitled',
+            error: errorMsg,
+            retryCount: pendingJob.retryCount || 0,
+          })
+          onProgress?.(pendingJob.id, 'failed')
+        }
+        break
+      }
 
       // Auto-fallback: reduce concurrency on repeated failures
       if (

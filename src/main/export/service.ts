@@ -28,7 +28,7 @@ interface EditableMediaSegment {
 export interface ExportOptions {
   sourceType: 'clip' | 'asset' | 'sequence'
   sourceId: string
-  presetId: 'high' | 'balanced' | 'smaller' | 'advanced_custom'
+  presetId: 'high' | 'balanced' | 'smaller' | 'advanced_custom' | 'source_original'
   advancedSettings?: AdvancedExportSettings
 }
 
@@ -437,6 +437,24 @@ async function exportAsset(
 ): Promise<ExportResult> {
   const asset = getAsset(assetId)
   if (!asset) return { success: false, error: 'Asset not found' }
+
+  if (options.presetId === 'source_original') {
+    if (asset.originType !== 'source') {
+      return { success: false, error: 'Only untouched source assets can upload without export.' }
+    }
+
+    const sourcePath =
+      asset.storageMode === 'managed_copy' && asset.managedPath
+        ? asset.managedPath
+        : asset.sourcePath
+
+    if (!existsSync(sourcePath)) {
+      return { success: false, error: 'Source file missing' }
+    }
+
+    onProgress?.(100)
+    return { success: true, outputPath: sourcePath }
+  }
 
   if (asset.originType === 'compilation') {
     const sequence = getSequenceByAssetId(assetId)

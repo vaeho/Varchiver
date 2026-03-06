@@ -193,6 +193,10 @@ function isActiveUploadStage(stage: UploadActivityItemState['stage']): boolean {
   return ACTIVE_UPLOAD_STAGES.includes(stage as (typeof ACTIVE_UPLOAD_STAGES)[number])
 }
 
+function isUntouchedUploadEligible(asset: SelectedAsset): boolean {
+  return asset.originType === 'source'
+}
+
 function getPreferredUploadJob(jobs: UploadJobRecord[], exportId: string): UploadJobRecord | undefined {
   const matchingJobs = jobs.filter((job) => job.exportId === exportId)
   if (matchingJobs.length === 0) return undefined
@@ -214,6 +218,16 @@ function getPreferredUploadJob(jobs: UploadJobRecord[], exportId: string): Uploa
 }
 
 function matchesRequestedExport(record: ExportRecord, assetId: string, request: UploadLaunchRequest): boolean {
+  if (request.untouchedAssetMode === 'raw' && record.presetId === 'source_original') {
+    return (
+      record.sourceType === 'asset' &&
+      record.sourceId === assetId &&
+      record.status === 'success' &&
+      Boolean(record.outputPath) &&
+      record.outputExists
+    )
+  }
+
   return (
     record.sourceType === 'asset' &&
     record.sourceId === assetId &&
@@ -563,10 +577,15 @@ export function App(): React.ReactElement {
           continue
         }
 
+        const shouldUploadOriginal =
+          request.untouchedAssetMode === 'raw' && isUntouchedUploadEligible(asset)
+
         updateUploadActivityItems([asset.id], {
           stage: 'checking',
           progress: 0,
-          detail: 'Checking for a matching export...',
+          detail: shouldUploadOriginal
+            ? 'Checking original file for upload...'
+            : 'Checking for a matching export...',
         })
 
         const existingExports = (await window.electron.listExports(trip.id)) as ExportRecord[]
@@ -581,7 +600,30 @@ export function App(): React.ReactElement {
             exportId,
             stage: 'queueing',
             progress: 100,
-            detail: 'Reusing matching export.',
+            detail: shouldUploadOriginal ? 'Reusing original file for upload.' : 'Reusing matching export.',
+          })
+        } else if (shouldUploadOriginal) {
+          const passthroughResult = await window.electron.runExport(trip.id, {
+            sourceType: 'asset',
+            sourceId: asset.id,
+            presetId: 'source_original',
+          })
+
+          if (!passthroughResult.success || !passthroughResult.exportId) {
+            updateUploadActivityItems([asset.id], {
+              stage: 'failed_export',
+              progress: 0,
+              detail: passthroughResult.error || 'Could not prepare original file for upload.',
+            })
+            continue
+          }
+
+          exportId = passthroughResult.exportId
+          updateUploadActivityItems([asset.id], {
+            exportId,
+            stage: 'queueing',
+            progress: 100,
+            detail: 'Using original file for upload.',
           })
         } else {
           const nextExportId = crypto.randomUUID()

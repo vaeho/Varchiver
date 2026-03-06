@@ -35,6 +35,98 @@ interface ChunkUploadResult {
 }
 
 const UPLOAD_CHUNK_SIZE = 8 * 1024 * 1024
+const REQUEST_TIMEOUT_MS = 30_000
+
+function createAbortError(): Error {
+  const error = new Error('Upload aborted')
+  error.name = 'AbortError'
+  return error
+}
+
+function createTimeoutError(message: string): Error {
+  return new Error(message)
+}
+
+function startResumableUpload(
+  token: string,
+  fileSize: number,
+  metadata: UploadMetadata,
+  signal?: AbortSignal
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify({
+      snippet: {
+        title: metadata.title,
+        description: metadata.description,
+        tags: metadata.tags || [],
+      },
+      status: {
+        privacyStatus: metadata.visibility,
+        selfDeclaredMadeForKids: false,
+      },
+    })
+
+    const request = httpsRequest(new URL(`${API_BASE}/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status`), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Content-Length': String(Buffer.byteLength(body)),
+        'X-Upload-Content-Length': String(fileSize),
+        'X-Upload-Content-Type': 'video/mp4',
+      },
+    }, (response) => {
+      const bodyChunks: Buffer[] = []
+
+      response.on('data', (chunk: string | Buffer) => {
+        bodyChunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk)
+      })
+
+      response.on('end', () => {
+        const responseBody = Buffer.concat(bodyChunks).toString()
+        if ((response.statusCode ?? 0) < 200 || (response.statusCode ?? 0) >= 300) {
+          reject(new Error(`Upload init failed: ${responseBody || `HTTP ${response.statusCode}`}`))
+          return
+        }
+
+        const uploadUrl = response.headers.location
+        const resolvedUrl = Array.isArray(uploadUrl) ? uploadUrl[0] : uploadUrl
+        if (!resolvedUrl) {
+          reject(new Error('No upload URL returned'))
+          return
+        }
+
+        resolve(resolvedUrl)
+      })
+    })
+
+    request.setTimeout(REQUEST_TIMEOUT_MS, () => {
+      request.destroy(createTimeoutError('Upload session start timed out'))
+    })
+
+    request.on('error', reject)
+
+    const abortUpload = () => {
+      request.destroy(createAbortError())
+    }
+
+    if (signal) {
+      if (signal.aborted) {
+        abortUpload()
+        return
+      }
+      signal.addEventListener('abort', abortUpload, { once: true })
+    }
+
+    request.on('close', () => {
+      if (signal) {
+        signal.removeEventListener('abort', abortUpload)
+      }
+    })
+
+    request.end(body)
+  })
+}
 
 function uploadChunk(
   uploadUrl: string,
@@ -102,9 +194,7 @@ function uploadChunk(
     request.on('error', reject)
 
     const abortUpload = () => {
-      const abortError = new Error('Upload aborted')
-      abortError.name = 'AbortError'
-      request.destroy(abortError)
+      request.destroy(createAbortError())
     }
 
     if (signal) {
@@ -163,39 +253,7 @@ export async function uploadVideo(
   const token = await getAccessToken()
   const fileSize = statSync(filePath).size
 
-  // Step 1: Initiate resumable upload
-  const initResponse = await fetch(
-    `${API_BASE}/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        'X-Upload-Content-Length': String(fileSize),
-        'X-Upload-Content-Type': 'video/mp4',
-      },
-      signal,
-      body: JSON.stringify({
-        snippet: {
-          title: metadata.title,
-          description: metadata.description,
-          tags: metadata.tags || [],
-        },
-        status: {
-          privacyStatus: metadata.visibility,
-          selfDeclaredMadeForKids: false,
-        },
-      }),
-    }
-  )
-
-  if (!initResponse.ok) {
-    const err = await initResponse.text()
-    throw new Error(`Upload init failed: ${err}`)
-  }
-
-  const uploadUrl = initResponse.headers.get('location')
-  if (!uploadUrl) throw new Error('No upload URL returned')
+  const uploadUrl = await startResumableUpload(token, fileSize, metadata, signal)
 
   let uploadedBytes = 0
   let result: { id: string; snippet: { title: string } } | null = null
