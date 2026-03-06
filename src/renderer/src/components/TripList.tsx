@@ -15,9 +15,16 @@ interface Trip {
 interface TripListProps {
   onSelectTrip?: (trip: Trip | null) => void
   selectedTripId?: string | null
+  createToggleSignal?: number
+  onCreateVisibilityChange?: (visible: boolean) => void
 }
 
-export function TripList({ onSelectTrip, selectedTripId }: TripListProps) {
+export function TripList({
+  onSelectTrip,
+  selectedTripId,
+  createToggleSignal = 0,
+  onCreateVisibilityChange,
+}: TripListProps) {
   const [trips, setTrips] = useState<Trip[]>([])
   const [showCreate, setShowCreate] = useState(false)
   const [newName, setNewName] = useState('')
@@ -35,6 +42,17 @@ export function TripList({ onSelectTrip, selectedTripId }: TripListProps) {
   useEffect(() => {
     loadTrips()
   }, [loadTrips])
+
+  useEffect(() => {
+    onCreateVisibilityChange?.(showCreate)
+  }, [onCreateVisibilityChange, showCreate])
+
+  useEffect(() => {
+    if (createToggleSignal === 0) return
+    setShowCreate((prev) => !prev)
+    setMenuTripId(null)
+    if (editingTripId) cancelEdit()
+  }, [createToggleSignal, editingTripId])
 
   const handleCreate = async () => {
     if (!newName.trim()) return
@@ -103,21 +121,6 @@ export function TripList({ onSelectTrip, selectedTripId }: TripListProps) {
 
   return (
     <div className="trip-list" onClick={() => setMenuTripId(null)}>
-      <div className="trip-list-toolbar">
-        <button
-          className="trip-list-add-btn"
-          onClick={(e) => {
-            e.stopPropagation()
-            setShowCreate((prev) => !prev)
-            setMenuTripId(null)
-            if (editingTripId) cancelEdit()
-          }}
-          title="Create new trip"
-        >
-          {showCreate ? '\u2715' : '+'}
-        </button>
-      </div>
-
       {showCreate && (
         <div className="trip-create-form">
           <input

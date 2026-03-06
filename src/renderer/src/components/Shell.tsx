@@ -11,10 +11,18 @@ interface PanelProps {
   children: ReactNode
   className?: string
   headerAction?: ReactNode
+  footerAction?: ReactNode
   hideTitle?: boolean
 }
 
-function Panel({ title, children, className = '', headerAction, hideTitle = false }: PanelProps) {
+function Panel({
+  title,
+  children,
+  className = '',
+  headerAction,
+  footerAction,
+  hideTitle = false,
+}: PanelProps) {
   return (
     <div className={`shell-panel ${className}`}>
       <div className="shell-panel-header">
@@ -22,6 +30,7 @@ function Panel({ title, children, className = '', headerAction, hideTitle = fals
         {headerAction}
       </div>
       <div className="shell-panel-content">{children}</div>
+      {footerAction && <div className="shell-panel-footer">{footerAction}</div>}
     </div>
   )
 }
@@ -101,10 +110,13 @@ interface ShellProps {
   library: ReactNode
   canvas: ReactNode
   inspector: ReactNode
+  libraryHeaderAction?:
+    | ReactNode
+    | ((args: { isLibraryCollapsed: boolean; setLibraryCollapsed: (collapsed: boolean) => void }) => ReactNode)
   onOpenSettings?: () => void
 }
 
-export function Shell({ library, canvas, inspector, onOpenSettings }: ShellProps) {
+export function Shell({ library, canvas, inspector, libraryHeaderAction, onOpenSettings }: ShellProps) {
   const [libraryWidth, setLibraryWidth] = useState(260)
   const [inspectorWidth, setInspectorWidth] = useState(280)
   const [isLibraryCollapsed, setIsLibraryCollapsed] = useState(false)
@@ -146,6 +158,14 @@ export function Shell({ library, canvas, inspector, onOpenSettings }: ShellProps
           className={`shell-panel--library ${isLibraryCollapsed ? 'shell-panel--library-collapsed' : ''} ${isLibraryResizing ? 'shell-panel--library-resizing' : ''}`}
           hideTitle={isLibraryCollapsed}
           headerAction={
+            typeof libraryHeaderAction === 'function'
+              ? libraryHeaderAction({
+                  isLibraryCollapsed,
+                  setLibraryCollapsed: (collapsed: boolean) => setIsLibraryCollapsed(collapsed),
+                })
+              : libraryHeaderAction
+          }
+          footerAction={
             <button
               className={`shell-panel-toggle ${isLibraryCollapsed ? 'shell-panel-toggle--collapsed' : ''}`}
               onClick={() => setIsLibraryCollapsed((v) => !v)}

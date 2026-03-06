@@ -128,6 +128,29 @@
   flex: 1;
 }
 
+.shell-panel-header-icon {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--color-text-tertiary);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.shell-panel-header-icon:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
 .shell-panel-toggle {
   width: 24px;
   height: 24px;
@@ -205,6 +228,14 @@
 .shell-panel-content > * {
   flex: 1 1 auto;
   min-height: 0;
+}
+
+.shell-panel-footer {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border-top: 1px solid var(--color-panel-divider);
+  flex-shrink: 0;
 }
 
 /* Scrollbar styling */

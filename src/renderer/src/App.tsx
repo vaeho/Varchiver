@@ -74,6 +74,8 @@ export function App(): React.ReactElement {
   const [editingContext, setEditingContext] = useState<EditingContext | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [gridRefreshKey, setGridRefreshKey] = useState(0)
+  const [tripCreateToggleSignal, setTripCreateToggleSignal] = useState(0)
+  const [isTripCreateVisible, setIsTripCreateVisible] = useState(false)
 
   const handleSelectTrip = useCallback((trip: Trip | null) => {
     setSelectedTrip(trip)
@@ -208,10 +210,39 @@ export function App(): React.ReactElement {
           <TripList
             onSelectTrip={handleSelectTrip}
             selectedTripId={selectedTrip?.id ?? null}
+            createToggleSignal={tripCreateToggleSignal}
+            onCreateVisibilityChange={setIsTripCreateVisible}
           />
         }
         canvas={canvasContent}
         inspector={inspectorContent}
+        libraryHeaderAction={({ isLibraryCollapsed, setLibraryCollapsed }) => (
+          <button
+            className="shell-panel-header-icon"
+            onClick={() => {
+              if (isLibraryCollapsed) {
+                setLibraryCollapsed(false)
+              }
+              setTripCreateToggleSignal((value) => value + 1)
+            }}
+            title={
+              isLibraryCollapsed
+                ? 'Expand library'
+                : isTripCreateVisible
+                  ? 'Close trip form'
+                  : 'Create new trip'
+            }
+            aria-label={
+              isLibraryCollapsed
+                ? 'Expand library'
+                : isTripCreateVisible
+                  ? 'Close trip form'
+                  : 'Create new trip'
+            }
+          >
+            {isTripCreateVisible && !isLibraryCollapsed ? '\u2715' : '+'}
+          </button>
+        )}
         onOpenSettings={() => setShowSettings(true)}
       />
       <SettingsPanel visible={showSettings} onClose={() => setShowSettings(false)} />
