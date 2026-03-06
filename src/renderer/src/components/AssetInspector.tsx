@@ -42,6 +42,8 @@ interface AssetInspectorProps {
   onToggleKind?: (assetId: string, newKind: 'raw' | 'highlight') => void
   onToggleMarkedForExport?: (assetId: string, nextValue: boolean) => void
   onToggleMarkedForUpload?: (assetId: string, nextValue: boolean) => void
+  onExport?: (assetId: string) => Promise<void> | void
+  onUpload?: (assetId: string) => Promise<void> | void
   onRename?: (assetId: string, name: string) => void
   onEdit?: () => void
 }
@@ -88,10 +90,13 @@ export function AssetInspector({
   onToggleKind,
   onToggleMarkedForExport,
   onToggleMarkedForUpload,
+  onExport,
+  onUpload,
   onRename,
   onEdit,
 }: AssetInspectorProps) {
   const [draftName, setDraftName] = useState('')
+  const [runningAction, setRunningAction] = useState<'export' | 'upload' | null>(null)
 
   useEffect(() => {
     setDraftName(asset?.name || '')
@@ -113,6 +118,19 @@ export function AssetInspector({
     asset.originType === 'compilation'
       ? trimmedName.length > 0 && trimmedName !== currentName
       : trimmedName !== currentName
+  const handleRunAction = async (action: 'export' | 'upload') => {
+    const handler = action === 'export' ? onExport : onUpload
+    if (!handler) return
+
+    setRunningAction(action)
+    try {
+      await handler(asset.id)
+    } catch (error) {
+      alert(error instanceof Error ? error.message : `Failed to ${action} asset.`)
+    } finally {
+      setRunningAction(null)
+    }
+  }
 
   return (
     <div className="inspector-content">
@@ -218,6 +236,22 @@ export function AssetInspector({
             onClick={() => onToggleMarkedForUpload?.(asset.id, !asset.markedForUpload)}
           >
             {asset.markedForUpload ? 'Clear Upload Mark' : 'Mark for Upload'}
+          </button>
+        </div>
+        <div className="inspector-action-row">
+          <button
+            className="inspector-action-btn"
+            onClick={() => void handleRunAction('export')}
+            disabled={runningAction !== null}
+          >
+            {runningAction === 'export' ? 'Exporting...' : 'Export'}
+          </button>
+          <button
+            className="inspector-action-btn"
+            onClick={() => void handleRunAction('upload')}
+            disabled={runningAction !== null}
+          >
+            {runningAction === 'upload' ? 'Uploading...' : 'Upload'}
           </button>
         </div>
         {isMissing && (

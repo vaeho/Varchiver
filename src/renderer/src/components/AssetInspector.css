@@ -154,6 +154,11 @@
   border-color: var(--color-border-default);
 }
 
+.inspector-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .inspector-action-btn--accent {
   background: var(--color-accent-subtle);
   color: var(--color-accent-text);

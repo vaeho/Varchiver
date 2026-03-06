@@ -60,6 +60,39 @@ interface SequenceRecord {
   assetId: string | null
 }
 
+interface ExportRecord {
+  id: string
+  sourceType: string
+  sourceId: string
+  status: string
+  outputPath: string | null
+  createdAt: string
+}
+
+function formatDuration(ms: number): string {
+  if (ms <= 0) return '0:00'
+  const totalSec = Math.floor(ms / 1000)
+  const min = Math.floor(totalSec / 60)
+  const sec = totalSec % 60
+  return `${min}:${sec.toString().padStart(2, '0')}`
+}
+
+function buildAssetLabel(asset: SelectedAsset): string {
+  if (asset.name?.trim()) return asset.name.trim()
+  const fileName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || ''
+  if (asset.originType === 'clip' && asset.startMs !== null && asset.endMs !== null) {
+    return `${fileName} (${formatDuration(asset.startMs)} - ${formatDuration(asset.endMs)})`
+  }
+  return fileName
+}
+
+interface AssetMutation {
+  nonce: number
+  type: 'patch' | 'remove'
+  ids: string[]
+  changes?: Partial<SelectedAsset>
+}
+
 function CanvasPlaceholder() {
   return (
     <div
@@ -85,6 +118,7 @@ export function App(): React.ReactElement {
   const [gridRefreshKey, setGridRefreshKey] = useState(0)
   const [tripCreateToggleSignal, setTripCreateToggleSignal] = useState(0)
   const [isTripCreateVisible, setIsTripCreateVisible] = useState(false)
+  const [assetMutation, setAssetMutation] = useState<AssetMutation | null>(null)
 
   const handleSelectTrip = useCallback((trip: Trip | null) => {
     setSelectedTrip(trip)
@@ -120,6 +154,22 @@ export function App(): React.ReactElement {
   }
 
   const refreshGrid = () => setGridRefreshKey((k) => k + 1)
+  const pushAssetPatch = useCallback((ids: string[], changes: Partial<SelectedAsset>) => {
+    setAssetMutation({
+      nonce: Date.now() + Math.random(),
+      type: 'patch',
+      ids,
+      changes,
+    })
+  }, [])
+
+  const pushAssetRemoval = useCallback((ids: string[]) => {
+    setAssetMutation({
+      nonce: Date.now() + Math.random(),
+      type: 'remove',
+      ids,
+    })
+  }, [])
 
   const handleClipsChanged = async () => {
     refreshGrid()
@@ -152,7 +202,7 @@ export function App(): React.ReactElement {
     if (editingContext?.asset.id === assetId) {
       setEditingContext(null)
     }
-    refreshGrid()
+    pushAssetRemoval([assetId])
   }
 
   const handleToggleKind = async (assetId: string, newKind: 'raw' | 'highlight') => {
@@ -160,7 +210,7 @@ export function App(): React.ReactElement {
     if (selectedAsset?.id === assetId) {
       setSelectedAsset((prev) => (prev ? { ...prev, kind: newKind } : null))
     }
-    refreshGrid()
+    pushAssetPatch([assetId], { kind: newKind })
   }
 
   const handleToggleMarkedForExport = async (assetId: string, nextValue: boolean) => {
@@ -168,7 +218,7 @@ export function App(): React.ReactElement {
     if (selectedAsset?.id === assetId) {
       setSelectedAsset((prev) => (prev ? { ...prev, markedForExport: nextValue } : null))
     }
-    refreshGrid()
+    pushAssetPatch([assetId], { markedForExport: nextValue })
   }
 
   const handleToggleMarkedForUpload = async (assetId: string, nextValue: boolean) => {
@@ -176,7 +226,7 @@ export function App(): React.ReactElement {
     if (selectedAsset?.id === assetId) {
       setSelectedAsset((prev) => (prev ? { ...prev, markedForUpload: nextValue } : null))
     }
-    refreshGrid()
+    pushAssetPatch([assetId], { markedForUpload: nextValue })
   }
 
   const handleRenameAsset = async (assetId: string, nextName: string) => {
@@ -205,7 +255,7 @@ export function App(): React.ReactElement {
           }
         : prev
     )
-    refreshGrid()
+    pushAssetPatch([assetId], { name: normalizedName || null })
   }
 
   const handleRelink = async (assetId: string) => {
@@ -218,7 +268,68 @@ export function App(): React.ReactElement {
     if (result.success && selectedAsset?.id === assetId) {
       setSelectedAsset((prev) => (prev ? { ...prev, status: 'ready' } : null))
     }
-    refreshGrid()
+    if (result.success) {
+      pushAssetPatch([assetId], { status: 'ready' })
+    }
+  }
+
+  const handleExportAsset = async (assetId: string) => {
+    if (!selectedTrip) return
+
+    const result = await window.electron.runExport(selectedTrip.id, {
+      sourceType: 'asset',
+      sourceId: assetId,
+      presetId: 'balanced',
+    } as never)
+
+    if (!result.success) {
+      throw new Error(result.error || 'Export failed.')
+    }
+  }
+
+  const handleUploadAsset = async (assetId: string) => {
+    if (!selectedTrip) return
+
+    const ytStatus = await window.electron.ytStatus()
+    if (!ytStatus.connected) {
+      throw new Error('Connect your YouTube account in Settings before uploading.')
+    }
+
+    const asset = (await window.electron.getAsset(assetId)) as SelectedAsset | null
+    if (!asset) {
+      throw new Error('The selected asset could not be loaded.')
+    }
+
+    const exports = (await window.electron.listExports(selectedTrip.id)) as ExportRecord[]
+    const latestSuccessful = exports
+      .filter((record) => {
+        return (
+          record.sourceType === 'asset' &&
+          record.sourceId === assetId &&
+          record.status === 'success' &&
+          Boolean(record.outputPath)
+        )
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+
+    if (!latestSuccessful?.outputPath) {
+      throw new Error('Export this asset before uploading it.')
+    }
+
+    const datePrefix = selectedTrip.date || new Date().toISOString().split('T')[0]
+    await window.electron.createUploadJob({
+      exportId: latestSuccessful.id,
+      title: `${datePrefix} - ${selectedTrip.name} - ${buildAssetLabel(asset) || 'Video'}`,
+      description: '',
+      visibility: 'unlisted',
+    })
+
+    const report = await window.electron.runUploadQueue(selectedTrip.id, selectedTrip.name, selectedTrip.date)
+    if (report.failed.length > 0 || report.skipped.length > 0) {
+      throw new Error(
+        `Upload finished with ${report.uploaded.length} uploaded, ${report.failed.length} failed, and ${report.skipped.length} skipped.`
+      )
+    }
   }
 
   const canvasContent = (() => {
@@ -254,6 +365,7 @@ export function App(): React.ReactElement {
         onEditAsset={(asset) => void handleEditAsset(asset)}
         selectedAssetId={selectedAsset?.id ?? null}
         refreshKey={gridRefreshKey}
+        assetMutation={assetMutation}
       />
     )
   })()
@@ -265,6 +377,8 @@ export function App(): React.ReactElement {
       onToggleKind={handleToggleKind}
       onToggleMarkedForExport={handleToggleMarkedForExport}
       onToggleMarkedForUpload={handleToggleMarkedForUpload}
+      onExport={handleExportAsset}
+      onUpload={handleUploadAsset}
       onRename={handleRenameAsset}
       onRelink={handleRelink}
       onEdit={

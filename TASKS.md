@@ -160,6 +160,7 @@ Progress Notes:
 - `2026-03-06` Shifted export/upload controls into the trip asset grid: selected assets can now be marked for export/upload, acted on from the top-bar Actions menu, and filtered via dedicated `For Export` / `For Upload` tabs with one-click bulk actions.
 - `2026-03-06` `Create Clip` now syncs a real derived highlight asset into the grid so clips participate in the same asset-first export/upload workflow instead of remaining hidden internal-only records.
 - `2026-03-06` Compilation assets now export through the same bulk asset workflow as raw and clip-derived assets, so the remaining upload work is focused on YouTube validation and retry/reporting polish.
+- `2026-03-06` Added direct export/upload actions in the inspector plus per-asset context menus in the grid, then replaced full-grid refreshes for common asset mutations with local patches to avoid visible canvas flicker during mark/queue updates.
 
 ## Story RC1-S8: Preview Performance and Perceived Latency
 - Story ID: `RC1-S8`

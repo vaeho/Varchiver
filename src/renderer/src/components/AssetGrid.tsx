@@ -3,7 +3,7 @@
 // E2-S2.2: Thumbnail display
 // E2-S2.3: Missing-reference indicators
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect } from 'react'
 import './AssetGrid.css'
 
 interface Asset {
@@ -48,6 +48,12 @@ interface AssetGridProps {
   onEditAsset?: (asset: Asset) => void
   selectedAssetId?: string | null
   refreshKey?: number
+  assetMutation?: {
+    nonce: number
+    type: 'patch' | 'remove'
+    ids: string[]
+    changes?: Partial<Asset>
+  } | null
 }
 
 function formatDuration(ms: number): string {
@@ -92,12 +98,16 @@ function AssetCard({
   asset,
   selected,
   onSelect,
+  onContextMenu,
+  onOpenMenu,
   onDoubleClick,
   thumbUrl,
 }: {
   asset: Asset
   selected: boolean
   onSelect: (e: React.MouseEvent<HTMLDivElement>) => void
+  onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void
+  onOpenMenu: (target: HTMLElement) => void
   onDoubleClick?: () => void
   thumbUrl: string | null
 }) {
@@ -136,6 +146,7 @@ function AssetCard({
     <div
       className={`asset-card ${selected ? 'asset-card--selected' : ''} ${isMissing ? 'asset-card--missing' : ''}`}
       onClick={onSelect}
+      onContextMenu={onContextMenu}
       onDoubleClick={onDoubleClick}
     >
       <div className="asset-card-thumb">
@@ -173,6 +184,26 @@ function AssetCard({
         <span className="asset-card-meta">
           {metaSegments.join(' \u00B7 ')}
         </span>
+        <button
+          className="asset-card-menu-btn"
+          type="button"
+          aria-label="Open asset menu"
+          title="Asset actions"
+          onClick={(event) => {
+            event.stopPropagation()
+            onOpenMenu(event.currentTarget)
+          }}
+          onMouseDown={(event) => {
+            event.stopPropagation()
+          }}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            onOpenMenu(event.currentTarget)
+          }}
+        >
+          {'\u22EF'}
+        </button>
       </div>
     </div>
   )
@@ -206,6 +237,7 @@ export function AssetGrid({
   onEditAsset,
   selectedAssetId,
   refreshKey,
+  assetMutation,
 }: AssetGridProps) {
   const [assets, setAssets] = useState<Asset[]>([])
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({})
@@ -213,6 +245,13 @@ export function AssetGrid({
   const [anchorId, setAnchorId] = useState<string | null>(null)
   const [selectionMode, setSelectionMode] = useState(false)
   const [showActionsMenu, setShowActionsMenu] = useState(false)
+  const [contextMenu, setContextMenu] = useState<{
+    x: number
+    y: number
+    assetIds: string[]
+    primaryAssetId: string
+  } | null>(null)
+  const [contextMenuPosition, setContextMenuPosition] = useState<{ top: number; left: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [importing, setImporting] = useState(false)
   const [runningAction, setRunningAction] = useState<'export' | 'upload' | null>(null)
@@ -225,6 +264,7 @@ export function AssetGrid({
   const [filter, setFilter] = useState<'all' | 'raw' | 'highlight' | 'markedExport' | 'markedUpload'>('all')
   const actionsMenuRef = useRef<HTMLDivElement>(null)
   const actionsButtonRef = useRef<HTMLButtonElement>(null)
+  const contextMenuRef = useRef<HTMLDivElement>(null)
   const filteredAssets = useMemo(
     () => {
       if (filter === 'all') return assets
@@ -238,9 +278,20 @@ export function AssetGrid({
     () => assets.filter((asset) => selectedIds.has(asset.id)),
     [assets, selectedIds]
   )
+  const contextMenuAssets = useMemo(
+    () => (contextMenu ? assets.filter((asset) => contextMenu.assetIds.includes(asset.id)) : []),
+    [assets, contextMenu]
+  )
+  const contextPrimaryAsset = useMemo(
+    () => (contextMenu ? assets.find((asset) => asset.id === contextMenu.primaryAssetId) || null : null),
+    [assets, contextMenu]
+  )
   const canMarkSelectedAsHighlight = selectedAssets.some((asset) => asset.kind !== 'highlight')
   const selectedNeedsExportMark = selectedAssets.some((asset) => !asset.markedForExport)
   const selectedNeedsUploadMark = selectedAssets.some((asset) => !asset.markedForUpload)
+  const contextCanMarkAsHighlight = contextMenuAssets.some((asset) => asset.kind !== 'highlight')
+  const contextNeedsExportMark = contextMenuAssets.some((asset) => !asset.markedForExport)
+  const contextNeedsUploadMark = contextMenuAssets.some((asset) => !asset.markedForUpload)
   const canCreateCompilation = selectedAssets.length > 1
   const markedForExportCount = assets.filter((asset) => asset.markedForExport).length
   const markedForUploadCount = assets.filter((asset) => asset.markedForUpload).length
@@ -296,10 +347,46 @@ export function AssetGrid({
   }, [selectedAssetId])
 
   useEffect(() => {
+    if (!assetMutation) return
+
+    if (assetMutation.type === 'remove') {
+      setAssets((prev) => prev.filter((asset) => !assetMutation.ids.includes(asset.id)))
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        for (const id of assetMutation.ids) {
+          next.delete(id)
+        }
+        return next
+      })
+      setAnchorId((prev) => (prev && assetMutation.ids.includes(prev) ? null : prev))
+      return
+    }
+
+    if (!assetMutation.changes) return
+
+    setAssets((prev) =>
+      prev.map((asset) =>
+        assetMutation.ids.includes(asset.id)
+          ? ({ ...asset, ...assetMutation.changes } as Asset)
+          : asset
+      )
+    )
+  }, [assetMutation])
+
+  useEffect(() => {
     if (selectedIds.size === 0 && showActionsMenu) {
       setShowActionsMenu(false)
     }
   }, [selectedIds, showActionsMenu])
+
+  useEffect(() => {
+    if (!contextMenu) return
+
+    const hasContextSelection = contextMenu.assetIds.some((assetId) => assets.some((asset) => asset.id === assetId))
+    if (!hasContextSelection) {
+      setContextMenu(null)
+    }
+  }, [assets, contextMenu])
 
   useEffect(() => {
     if (!showActionsMenu) return
@@ -316,6 +403,51 @@ export function AssetGrid({
     window.addEventListener('pointerdown', onPointerDown)
     return () => window.removeEventListener('pointerdown', onPointerDown)
   }, [showActionsMenu])
+
+  useEffect(() => {
+    if (!contextMenu) return
+
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      const menuEl = contextMenuRef.current
+      if (!menuEl || menuEl.contains(target)) return
+      setContextMenu(null)
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setContextMenu(null)
+      }
+    }
+
+    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [contextMenu])
+
+  useLayoutEffect(() => {
+    if (!contextMenu) {
+      setContextMenuPosition(null)
+      return
+    }
+
+    const menuEl = contextMenuRef.current
+    if (!menuEl) return
+
+    const margin = 8
+    const menuWidth = menuEl.offsetWidth
+    const menuHeight = menuEl.offsetHeight
+    const maxLeft = Math.max(margin, window.innerWidth - menuWidth - margin)
+    const maxTop = Math.max(margin, window.innerHeight - menuHeight - margin)
+
+    setContextMenuPosition({
+      left: Math.max(margin, Math.min(contextMenu.x, maxLeft)),
+      top: Math.max(margin, Math.min(contextMenu.y, maxTop)),
+    })
+  }, [contextMenu, contextMenuAssets.length])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -359,8 +491,8 @@ export function AssetGrid({
     }
   }
 
-  const handleBulkDelete = async () => {
-    const ids = Array.from(selectedIds)
+  const handleDeleteAssets = async (assetIds: string[]) => {
+    const ids = Array.from(new Set(assetIds))
     if (ids.length === 0) return
     const confirmed = window.confirm(
       `Remove ${ids.length} selected asset${ids.length === 1 ? '' : 's'} from this trip?`
@@ -368,20 +500,61 @@ export function AssetGrid({
     if (!confirmed) return
 
     await Promise.all(ids.map((id) => window.electron.deleteAsset(id)))
-    setSelectedIds(new Set())
-    setAnchorId(null)
+    setAssets((prev) => prev.filter((asset) => !ids.includes(asset.id)))
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      for (const id of ids) {
+        next.delete(id)
+      }
+      return next
+    })
+    setAnchorId((prev) => (prev && ids.includes(prev) ? null : prev))
     setShowActionsMenu(false)
-    onSelectAsset?.(null)
-    await loadAssets()
+    setContextMenu(null)
+    if (selectedAssetId && ids.includes(selectedAssetId)) {
+      onSelectAsset?.(null)
+    }
+  }
+
+  const handleBulkDelete = async () => {
+    await handleDeleteAssets(Array.from(selectedIds))
+  }
+
+  const updateAssetsByIds = async (assetIds: string[], values: Record<string, unknown>) => {
+    const ids = Array.from(new Set(assetIds))
+    if (ids.length === 0) return
+
+    const previousAssets = assets
+    const patchedAssets = assets.map((asset) =>
+      ids.includes(asset.id) ? ({ ...asset, ...values } as Asset) : asset
+    )
+
+    setAssets(patchedAssets)
+    setShowActionsMenu(false)
+    setContextMenu(null)
+
+    if (selectedAssetId && ids.includes(selectedAssetId)) {
+      const patchedSelected = patchedAssets.find((asset) => asset.id === selectedAssetId) || null
+      onSelectAsset?.(patchedSelected)
+    }
+
+    try {
+      await Promise.all(ids.map((id) => window.electron.updateAsset(id, values)))
+    } catch (error) {
+      setAssets(previousAssets)
+      if (selectedAssetId && ids.includes(selectedAssetId)) {
+        const previousSelected = previousAssets.find((asset) => asset.id === selectedAssetId) || null
+        onSelectAsset?.(previousSelected)
+      }
+      setActionNotice({
+        tone: 'error',
+        message: error instanceof Error ? error.message : 'Failed to update asset.',
+      })
+    }
   }
 
   const updateSelectedAssets = async (values: Record<string, unknown>) => {
-    const ids = Array.from(selectedIds)
-    if (ids.length === 0) return
-
-    await Promise.all(ids.map((id) => window.electron.updateAsset(id, values)))
-    setShowActionsMenu(false)
-    await loadAssets()
+    await updateAssetsByIds(Array.from(selectedIds), values)
   }
 
   const handleCreateCompilation = async () => {
@@ -594,6 +767,43 @@ export function AssetGrid({
     }
   }
 
+  const handleCardContextMenu = (asset: Asset, event: React.MouseEvent<HTMLDivElement>) => {
+    event.preventDefault()
+
+    const shouldUseSelection = selectedIds.size > 1 && selectedIds.has(asset.id)
+    const targetIds = shouldUseSelection ? Array.from(selectedIds) : [asset.id]
+
+    setShowActionsMenu(false)
+    setContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      assetIds: targetIds,
+      primaryAssetId: asset.id,
+    })
+  }
+
+  const handleCardMenuButton = (asset: Asset, target: HTMLElement) => {
+    const shouldUseSelection = selectedIds.size > 1 && selectedIds.has(asset.id)
+    const targetIds = shouldUseSelection ? Array.from(selectedIds) : [asset.id]
+    const rect = target.getBoundingClientRect()
+
+    setShowActionsMenu(false)
+    setContextMenu({
+      x: rect.right - 8,
+      y: rect.bottom + 6,
+      assetIds: targetIds,
+      primaryAssetId: asset.id,
+    })
+  }
+
+  const handleOpenAsset = (asset: Asset) => {
+    setContextMenu(null)
+    setSelectedIds(new Set([asset.id]))
+    setAnchorId(asset.id)
+    onSelectAsset?.(asset)
+    onEditAsset?.(asset)
+  }
+
   return (
     <div className="asset-grid-container">
       <div className="asset-grid-toolbar">
@@ -659,7 +869,10 @@ export function AssetGrid({
             <button
               ref={actionsButtonRef}
               className="asset-remove-btn"
-              onClick={() => setShowActionsMenu((prev) => !prev)}
+              onClick={() => {
+                setContextMenu(null)
+                setShowActionsMenu((prev) => !prev)
+              }}
               disabled={selectedIds.size === 0 || importing}
               title="Selected asset actions"
             >
@@ -765,6 +978,95 @@ export function AssetGrid({
         </div>
       )}
 
+      {contextMenu && contextMenuAssets.length > 0 && (
+        <div
+          ref={contextMenuRef}
+          className="asset-actions-menu asset-context-menu"
+          style={{
+            top: (contextMenuPosition || { top: contextMenu.y }).top,
+            left: (contextMenuPosition || { left: contextMenu.x }).left,
+            visibility: contextMenuPosition ? 'visible' : 'hidden',
+          }}
+        >
+          {contextPrimaryAsset && contextMenuAssets.length === 1 && (
+            <>
+              <div className="asset-actions-menu-section">Open</div>
+              <button
+                className="asset-actions-menu-btn"
+                onClick={() => handleOpenAsset(contextPrimaryAsset)}
+              >
+                {contextPrimaryAsset.originType === 'compilation' ? 'Open Compilation' : 'Edit Asset'}
+              </button>
+              <div className="asset-actions-menu-divider" />
+            </>
+          )}
+          <div className="asset-actions-menu-section">Selection</div>
+          <button
+            className="asset-actions-menu-btn"
+            onClick={() => {
+              void updateAssetsByIds(
+                contextMenu.assetIds,
+                { kind: contextCanMarkAsHighlight ? 'highlight' : 'raw' }
+              )
+            }}
+          >
+            {contextCanMarkAsHighlight ? 'Mark as Highlight' : 'Mark as Raw'}
+          </button>
+          <div className="asset-actions-menu-divider" />
+          <div className="asset-actions-menu-section">Queue</div>
+          <button
+            className="asset-actions-menu-btn"
+            onClick={() => {
+              void updateAssetsByIds(
+                contextMenu.assetIds,
+                { markedForExport: contextNeedsExportMark }
+              )
+            }}
+          >
+            {contextNeedsExportMark ? 'Mark for Export' : 'Clear Export Mark'}
+          </button>
+          <button
+            className="asset-actions-menu-btn"
+            onClick={() => {
+              void updateAssetsByIds(
+                contextMenu.assetIds,
+                { markedForUpload: contextNeedsUploadMark }
+              )
+            }}
+          >
+            {contextNeedsUploadMark ? 'Mark for Upload' : 'Clear Upload Mark'}
+          </button>
+          <div className="asset-actions-menu-divider" />
+          <div className="asset-actions-menu-section">Run</div>
+          <button
+            className="asset-actions-menu-btn"
+            onClick={() => {
+              void runExportForAssets(contextMenuAssets)
+              setContextMenu(null)
+            }}
+          >
+            {contextMenuAssets.length > 1 ? 'Export Selection' : 'Export Asset'}
+          </button>
+          <button
+            className="asset-actions-menu-btn"
+            onClick={() => {
+              void runUploadForAssets(contextMenuAssets)
+              setContextMenu(null)
+            }}
+          >
+            {contextMenuAssets.length > 1 ? 'Upload Selection' : 'Upload Asset'}
+          </button>
+          <button
+            className="asset-actions-menu-btn asset-actions-menu-btn--danger"
+            onClick={() => {
+              void handleDeleteAssets(contextMenu.assetIds)
+            }}
+          >
+            {contextMenuAssets.length > 1 ? 'Remove Selection' : 'Remove Asset'}
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="asset-grid-empty">
           <p>Loading media...</p>
@@ -786,6 +1088,8 @@ export function AssetGrid({
               asset={asset}
               selected={selectedIds.has(asset.id)}
               onSelect={(e) => handleCardSelect(asset, e)}
+              onContextMenu={(e) => handleCardContextMenu(asset, e)}
+              onOpenMenu={(target) => handleCardMenuButton(asset, target)}
               onDoubleClick={asset.originType === 'compilation' ? undefined : () => onEditAsset?.(asset)}
               thumbUrl={thumbnails[asset.id] || null}
             />

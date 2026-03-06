@@ -121,6 +121,8 @@ export function Shell({ library, canvas, inspector, libraryHeaderAction, onOpenS
   const [inspectorWidth, setInspectorWidth] = useState(280)
   const [isLibraryCollapsed, setIsLibraryCollapsed] = useState(false)
   const [isLibraryResizing, setIsLibraryResizing] = useState(false)
+  const [isInspectorCollapsed, setIsInspectorCollapsed] = useState(false)
+  const [isInspectorResizing, setIsInspectorResizing] = useState(false)
   const { mode, toggleMode } = useTheme()
 
   const handleLibraryResize = useCallback((delta: number) => {
@@ -191,14 +193,37 @@ export function Shell({ library, canvas, inspector, libraryHeaderAction, onOpenS
         <Panel title="Canvas" className="shell-panel--canvas">
           {canvas}
         </Panel>
-        <ResizeHandle onResize={handleInspectorResize} position="right" />
-        <Panel title="Inspector" className="shell-panel--inspector">
+        {!isInspectorCollapsed && (
+          <ResizeHandle
+            onResize={handleInspectorResize}
+            position="right"
+            onDragStateChange={setIsInspectorResizing}
+          />
+        )}
+        <Panel
+          title="Inspector"
+          className={`shell-panel--inspector ${isInspectorCollapsed ? 'shell-panel--inspector-collapsed' : ''} ${isInspectorResizing ? 'shell-panel--inspector-resizing' : ''}`}
+          hideTitle={isInspectorCollapsed}
+          footerAction={
+            <button
+              className={`shell-panel-toggle shell-panel-toggle--reverse ${isInspectorCollapsed ? 'shell-panel-toggle--collapsed' : ''}`}
+              onClick={() => setIsInspectorCollapsed((value) => !value)}
+              title={isInspectorCollapsed ? 'Expand inspector' : 'Collapse inspector'}
+              aria-label={isInspectorCollapsed ? 'Expand inspector' : 'Collapse inspector'}
+            >
+              <span className="shell-panel-toggle-icon" aria-hidden="true">
+                <span className="shell-panel-toggle-bars" />
+                <span className="shell-panel-toggle-chevron" />
+              </span>
+            </button>
+          }
+        >
           {inspector}
         </Panel>
       </div>
       <style>{`
         .shell-panel--library { width: ${isLibraryCollapsed ? 44 : libraryWidth}px; min-width: ${isLibraryCollapsed ? 44 : layout.panelMinWidth.library}; }
-        .shell-panel--inspector { width: ${inspectorWidth}px; min-width: ${layout.panelMinWidth.inspector}; }
+        .shell-panel--inspector { width: ${isInspectorCollapsed ? 44 : inspectorWidth}px; min-width: ${isInspectorCollapsed ? 44 : layout.panelMinWidth.inspector}; }
       `}</style>
     </div>
   )
