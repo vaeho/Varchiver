@@ -25,3 +25,9 @@ coverage/
 .pnpm-store/
 *.local
 uncodixify.md
+TASKS.md
+AGENTS.md
+ARCHITECTURE.md
+DECISIONS.md
+docs/archive
+docs/release-setup.md
