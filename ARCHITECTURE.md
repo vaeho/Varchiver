@@ -103,12 +103,13 @@ Cons:
 - `crop_region` (nullable)
 - `zoom_preset` (nullable)
 
-### Sequence
+### Compilation (stored in `sequences` during RC1)
 - `id`
 - `trip_id`
+- `asset_id`
 - `name`
 
-### SequenceItem
+### CompilationItem
 - `id`
 - `sequence_id`
 - `clip_id`

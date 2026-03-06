@@ -12,6 +12,7 @@ export type AssetRow = typeof assets.$inferSelect
 
 export interface CreateAssetInput {
   tripId: string
+  name?: string | null
   sourcePath: string
   storageMode: 'reference' | 'managed_copy'
   managedPath?: string
@@ -42,6 +43,7 @@ export function createAsset(input: CreateAssetInput): AssetRow {
     .values({
       id,
       tripId: input.tripId,
+      name: input.name || null,
       originType: input.originType || 'source',
       sourcePath: input.sourcePath,
       storageMode: input.storageMode,
@@ -168,6 +170,7 @@ export function syncDerivedAssetForClip(clipId: string): AssetRow {
 
   const values: Omit<AssetRow, 'id'> = {
     tripId: sourceAsset.tripId,
+    name: existing?.name || null,
     originType: 'clip',
     kind: 'highlight',
     sourceAssetId: sourceAsset.id,

@@ -8,9 +8,9 @@ import { existsSync, writeFileSync, unlinkSync } from 'fs'
 import { join, basename } from 'path'
 import { getFfmpegPath } from '../ffmpeg/wrapper'
 import { getExportsPath } from '../paths'
-import { getAsset } from '../db/assets'
+import { getAsset, getAssetByClipId } from '../db/assets'
 import { getClip, type ClipRow } from '../db/clips'
-import { getSequenceItems } from '../db/sequences'
+import { getSequenceByAssetId, getSequenceItems } from '../db/sequences'
 import { PRESETS, isH265Available, type AdvancedExportSettings } from './presets'
 import { randomUUID } from 'crypto'
 import { formatFFmpegError } from '../errors'
@@ -88,6 +88,48 @@ function buildAssetSegment(assetId: string, asset: ReturnType<typeof getAsset>):
     cropRegion: asset?.cropRegion ?? null,
     zoomPreset: asset?.zoomPreset ?? null,
   }
+}
+
+function flattenAssetSegments(
+  assetId: string,
+  visitedCompilationAssetIds = new Set<string>()
+): EditableMediaSegment[] {
+  const asset = getAsset(assetId)
+  if (!asset) return []
+
+  if (asset.originType === 'compilation') {
+    if (visitedCompilationAssetIds.has(assetId)) {
+      throw new Error('Nested compilation loop detected')
+    }
+
+    const sequence = getSequenceByAssetId(assetId)
+    if (!sequence) {
+      throw new Error('Compilation not found')
+    }
+
+    const nextVisited = new Set(visitedCompilationAssetIds)
+    nextVisited.add(assetId)
+
+    return getSequenceItems(sequence.id).flatMap((item) => {
+      const nestedAssetId = item.assetId ?? getAssetByClipId(item.clipId ?? '')?.id
+      return nestedAssetId ? flattenAssetSegments(nestedAssetId, nextVisited) : []
+    })
+  }
+
+  if (asset.originType === 'source') {
+    return [
+      buildAssetSegment(assetId, {
+        ...asset,
+        startMs: 0,
+        endMs: asset.durationMs,
+        audioMode: 'inherit',
+        cropRegion: null,
+        zoomPreset: null,
+      }),
+    ]
+  }
+
+  return [buildAssetSegment(assetId, asset)]
 }
 
 /**
@@ -248,6 +290,12 @@ async function exportAsset(
   const asset = getAsset(assetId)
   if (!asset) return { success: false, error: 'Asset not found' }
 
+  if (asset.originType === 'compilation') {
+    const sequence = getSequenceByAssetId(assetId)
+    if (!sequence) return { success: false, error: 'Compilation not found' }
+    return exportSequence(sequence.id, options)
+  }
+
   // Imported assets export full duration; derived clip assets reuse their mirrored edit state.
   const virtualClip =
     asset.originType === 'source'
@@ -286,21 +334,25 @@ async function exportSequence(
 
   try {
     for (const item of items) {
-      const clip = getClip(item.clipId)
-      if (!clip) continue
+      const nestedAssetId = item.assetId ?? getAssetByClipId(item.clipId ?? '')?.id
+      if (!nestedAssetId) continue
 
-      const result = await exportClip(clip, {
-        ...options,
-        sourceType: 'clip',
-        sourceId: clip.id,
-      })
+      const segments = flattenAssetSegments(nestedAssetId)
 
-      if (!result.success || !result.outputPath) {
-        return { success: false, error: `Failed to export clip: ${result.error}` }
+      for (const segment of segments) {
+        const result = await exportClip(segment, {
+          ...options,
+          sourceType: 'asset',
+          sourceId: segment.assetId,
+        })
+
+        if (!result.success || !result.outputPath) {
+          return { success: false, error: `Failed to export compilation item: ${result.error}` }
+        }
+
+        tempFiles.push(result.outputPath)
+        if (result.h265Fallback) hadFallback = true
       }
-
-      tempFiles.push(result.outputPath)
-      if (result.h265Fallback) hadFallback = true
     }
 
     if (tempFiles.length === 0) {

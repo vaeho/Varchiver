@@ -88,6 +88,7 @@ export const IPC_CHANNELS = {
   SEQUENCE_UPDATE: 'sequence:update',
   SEQUENCE_DELETE: 'sequence:delete',
   SEQUENCE_ITEMS: 'sequence:items',
+  SEQUENCE_ADD_ASSET: 'sequence:addAsset',
   SEQUENCE_ADD_CLIP: 'sequence:addClip',
   SEQUENCE_REMOVE_ITEM: 'sequence:removeItem',
   SEQUENCE_REORDER: 'sequence:reorder',

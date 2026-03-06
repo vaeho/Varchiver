@@ -27,6 +27,7 @@ export const assets = sqliteTable('assets', {
   tripId: text('trip_id')
     .notNull()
     .references(() => trips.id, { onDelete: 'cascade' }),
+  name: text('name'),
   originType: text('origin_type', { enum: ['source', 'clip', 'compilation'] })
     .notNull()
     .default('source'),
@@ -101,6 +102,8 @@ export const sequences = sqliteTable('sequences', {
   tripId: text('trip_id')
     .notNull()
     .references(() => trips.id, { onDelete: 'cascade' }),
+  assetId: text('asset_id')
+    .references(() => assets.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   createdAt: text('created_at')
     .notNull()
@@ -114,8 +117,9 @@ export const sequenceItems = sqliteTable('sequence_items', {
     .notNull()
     .references(() => sequences.id, { onDelete: 'cascade' }),
   clipId: text('clip_id')
-    .notNull()
     .references(() => clips.id, { onDelete: 'cascade' }),
+  assetId: text('asset_id')
+    .references(() => assets.id, { onDelete: 'cascade' }),
   orderIndex: integer('order_index').notNull(),
 })
 

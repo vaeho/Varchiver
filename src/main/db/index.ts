@@ -9,7 +9,8 @@ import { join } from 'path'
 import { app } from 'electron'
 import { getDbPath } from '../paths'
 import * as schema from './schema'
-import { syncDerivedAssetForClip } from './assets'
+import { createAsset, syncDerivedAssetForClip } from './assets'
+import { addAssetToSequence, getSequenceItems, syncCompilationAsset } from './sequences'
 
 let _db: ReturnType<typeof drizzle> | null = null
 let _sqlite: Database.Database | null = null
@@ -56,11 +57,19 @@ export function initDatabase(): ReturnType<typeof drizzle> {
 
   repairDuplicateAssetsAndEnforceUniqueness()
   backfillDerivedClipAssets()
+  backfillCompilationAssets()
+  backfillSequenceItemAssets()
 
   // Ensure settings row exists
   ensureDefaultSettings()
 
   return _db
+}
+
+function hasColumn(tableName: string, columnName: string): boolean {
+  const sqlite = getSqlite()
+  const columns = sqlite.prepare(`PRAGMA table_info(${tableName})`).all() as { name: string }[]
+  return columns.some((column) => column.name === columnName)
 }
 
 function repairDuplicateAssetsAndEnforceUniqueness(): void {
@@ -148,6 +157,89 @@ function backfillDerivedClipAssets(): void {
 
   if (clipIds.length > 0) {
     console.log(`[DB] Backfilled ${clipIds.length} derived clip asset(s)`)
+  }
+}
+
+function backfillCompilationAssets(): void {
+  if (!hasColumn('sequences', 'asset_id')) {
+    return
+  }
+
+  const sqlite = getSqlite()
+  const rows = sqlite
+    .prepare(
+      `
+      SELECT sequences.id AS sequenceId, sequences.trip_id AS tripId, sequences.name AS name, sequences.asset_id AS assetId
+      FROM sequences
+      LEFT JOIN assets ON assets.id = sequences.asset_id
+      WHERE sequences.asset_id IS NULL OR assets.id IS NULL
+      `
+    )
+    .all() as { sequenceId: string; tripId: string; name: string; assetId: string | null }[]
+
+  for (const row of rows) {
+    try {
+      const asset = createAsset({
+        tripId: row.tripId,
+        name: row.name,
+        sourcePath: `compilation://${row.tripId}/${row.sequenceId}`,
+        storageMode: 'reference',
+        originType: 'compilation',
+        kind: 'highlight',
+      })
+
+      sqlite
+        .prepare('UPDATE sequences SET asset_id = ? WHERE id = ?')
+        .run(asset.id, row.sequenceId)
+
+      syncCompilationAsset(row.sequenceId)
+    } catch (err) {
+      console.error(`[DB] Failed to backfill compilation asset for sequence ${row.sequenceId}:`, err)
+    }
+  }
+
+  if (rows.length > 0) {
+    console.log(`[DB] Backfilled ${rows.length} compilation asset(s)`)
+  }
+}
+
+function backfillSequenceItemAssets(): void {
+  if (!hasColumn('sequence_items', 'asset_id')) {
+    return
+  }
+
+  const sqlite = getSqlite()
+  const rows = sqlite
+    .prepare(
+      `
+      SELECT id AS itemId, sequence_id AS sequenceId, clip_id AS clipId
+      FROM sequence_items
+      WHERE asset_id IS NULL AND clip_id IS NOT NULL
+      `
+    )
+    .all() as { itemId: string; sequenceId: string; clipId: string }[]
+
+  for (const row of rows) {
+    try {
+      syncDerivedAssetForClip(row.clipId)
+      const asset = sqlite
+        .prepare('SELECT id FROM assets WHERE clip_id = ? LIMIT 1')
+        .get(row.clipId) as { id: string } | undefined
+
+      if (!asset) continue
+
+      sqlite
+        .prepare('UPDATE sequence_items SET asset_id = ? WHERE id = ?')
+        .run(asset.id, row.itemId)
+
+      syncCompilationAsset(row.sequenceId)
+    } catch (err) {
+      console.error(`[DB] Failed to backfill sequence item asset for item ${row.itemId}:`, err)
+    }
+  }
+
+  if (rows.length > 0) {
+    console.log(`[DB] Backfilled ${rows.length} compilation item asset reference(s)`)
   }
 }
 

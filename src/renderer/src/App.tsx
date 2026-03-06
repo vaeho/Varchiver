@@ -6,6 +6,7 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { AssetGrid } from './components/AssetGrid'
 import { AssetInspector } from './components/AssetInspector'
 import { ClipEditor } from './components/ClipEditor'
+import { CompilationEditor } from './components/CompilationEditor'
 
 interface Trip {
   id: string
@@ -16,6 +17,7 @@ interface Trip {
 
 interface SelectedAsset {
   id: string
+  name: string | null
   tripId: string
   originType: 'source' | 'clip' | 'compilation'
   kind: 'raw' | 'highlight'
@@ -33,6 +35,7 @@ interface SelectedAsset {
   bitrate: number
   fileSize: number
   status: string
+  thumbnailPath: string | null
   capturedAt: string | null
   importedAt: string
   proxyPath: string | null
@@ -47,8 +50,14 @@ interface SelectedAsset {
 }
 
 interface EditingContext {
+  type: 'clip' | 'compilation'
   asset: SelectedAsset
   initialClipId: string | null
+}
+
+interface SequenceRecord {
+  id: string
+  assetId: string | null
 }
 
 function CanvasPlaceholder() {
@@ -90,15 +99,20 @@ export function App(): React.ReactElement {
   const handleEditAsset = async (asset: SelectedAsset) => {
     setSelectedAsset(asset)
 
+    if (asset.originType === 'compilation') {
+      setEditingContext({ type: 'compilation', asset, initialClipId: null })
+      return
+    }
+
     if (asset.originType === 'clip' && asset.sourceAssetId && asset.clipId) {
       const sourceAsset = (await window.electron.getAsset(asset.sourceAssetId)) as SelectedAsset | null
       if (sourceAsset) {
-        setEditingContext({ asset: sourceAsset, initialClipId: asset.clipId })
+        setEditingContext({ type: 'clip', asset: sourceAsset, initialClipId: asset.clipId })
         return
       }
     }
 
-    setEditingContext({ asset, initialClipId: asset.clipId })
+    setEditingContext({ type: 'clip', asset, initialClipId: asset.clipId })
   }
 
   const handleBackToGrid = () => {
@@ -114,6 +128,20 @@ export function App(): React.ReactElement {
       const freshAsset = (await window.electron.getAsset(selectedAsset.id)) as SelectedAsset | null
       setSelectedAsset(freshAsset)
     }
+  }
+
+  const handleCompilationChanged = async (assetId: string) => {
+    refreshGrid()
+
+    const freshAsset = (await window.electron.getAsset(assetId)) as SelectedAsset | null
+    if (!freshAsset) return
+
+    setSelectedAsset(freshAsset)
+    setEditingContext((prev) =>
+      prev?.type === 'compilation' && prev.asset.id === assetId
+        ? { ...prev, asset: freshAsset }
+        : prev
+    )
   }
 
   const handleDeleteAsset = async (assetId: string) => {
@@ -151,6 +179,35 @@ export function App(): React.ReactElement {
     refreshGrid()
   }
 
+  const handleRenameAsset = async (assetId: string, nextName: string) => {
+    const normalizedName = nextName.trim()
+
+    if (selectedAsset?.originType === 'compilation') {
+      const sequences = (await window.electron.listSequences(selectedAsset.tripId)) as SequenceRecord[]
+      const linkedSequence = sequences.find((sequence) => sequence.assetId === assetId)
+      if (linkedSequence && normalizedName) {
+        await window.electron.updateSequence(linkedSequence.id, normalizedName)
+      } else {
+        await window.electron.updateAsset(assetId, { name: normalizedName || null })
+      }
+    } else {
+      await window.electron.updateAsset(assetId, { name: normalizedName || null })
+    }
+
+    if (selectedAsset?.id === assetId) {
+      setSelectedAsset((prev) => (prev ? { ...prev, name: normalizedName || null } : null))
+    }
+    setEditingContext((prev) =>
+      prev?.asset.id === assetId
+        ? {
+            ...prev,
+            asset: { ...prev.asset, name: normalizedName || null },
+          }
+        : prev
+    )
+    refreshGrid()
+  }
+
   const handleRelink = async (assetId: string) => {
     const relinkTargetId =
       selectedAsset?.originType === 'clip' && selectedAsset.sourceAssetId
@@ -168,6 +225,16 @@ export function App(): React.ReactElement {
     if (!selectedTrip) return <CanvasPlaceholder />
 
     if (editingContext) {
+      if (editingContext.type === 'compilation') {
+        return (
+          <CompilationEditor
+            asset={selectedAsset?.id === editingContext.asset.id ? selectedAsset : editingContext.asset}
+            onBack={handleBackToGrid}
+            onCompilationChanged={handleCompilationChanged}
+          />
+        )
+      }
+
       return (
         <ClipEditor
           asset={editingContext.asset}
@@ -198,8 +265,13 @@ export function App(): React.ReactElement {
       onToggleKind={handleToggleKind}
       onToggleMarkedForExport={handleToggleMarkedForExport}
       onToggleMarkedForUpload={handleToggleMarkedForUpload}
+      onRename={handleRenameAsset}
       onRelink={handleRelink}
-      onEdit={selectedAsset ? () => void handleEditAsset(selectedAsset) : undefined}
+      onEdit={
+        selectedAsset && selectedAsset.originType !== 'compilation'
+          ? () => void handleEditAsset(selectedAsset)
+          : undefined
+      }
     />
   )
 

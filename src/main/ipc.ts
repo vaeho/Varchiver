@@ -44,6 +44,7 @@ import {
   type CreateClipInput,
 } from './db/clips'
 import {
+  addAssetToSequence,
   createSequence,
   listSequencesByTrip,
   getSequence,
@@ -288,6 +289,13 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle(
+    IPC_CHANNELS.SEQUENCE_ADD_ASSET,
+    (_event, sequenceId: string, assetId: string) => {
+      return addAssetToSequence(sequenceId, assetId)
+    }
+  )
+
+  ipcMain.handle(
     IPC_CHANNELS.SEQUENCE_ADD_CLIP,
     (_event, sequenceId: string, clipId: string) => {
       return addClipToSequence(sequenceId, clipId)
@@ -304,8 +312,8 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.SEQUENCE_REORDER,
-    (_event, sequenceId: string, clipIds: string[]) => {
-      reorderSequenceItems(sequenceId, clipIds)
+    (_event, sequenceId: string, itemIds: string[]) => {
+      reorderSequenceItems(sequenceId, itemIds)
       return { success: true }
     }
   )

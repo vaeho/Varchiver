@@ -97,12 +97,14 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_DELETE, id),
   getSequenceItems: (sequenceId: string): Promise<unknown[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_ITEMS, sequenceId),
+  addAssetToSequence: (sequenceId: string, assetId: string): Promise<unknown> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_ADD_ASSET, sequenceId, assetId),
   addClipToSequence: (sequenceId: string, clipId: string): Promise<unknown> =>
     ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_ADD_CLIP, sequenceId, clipId),
   removeSequenceItem: (itemId: string): Promise<{ success: boolean }> =>
     ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_REMOVE_ITEM, itemId),
-  reorderSequence: (sequenceId: string, clipIds: string[]): Promise<{ success: boolean }> =>
-    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_REORDER, sequenceId, clipIds),
+  reorderSequence: (sequenceId: string, itemIds: string[]): Promise<{ success: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEQUENCE_REORDER, sequenceId, itemIds),
 
   // YouTube OAuth
   ytConfigure: (clientId: string, clientSecret: string): Promise<{ success: boolean }> =>

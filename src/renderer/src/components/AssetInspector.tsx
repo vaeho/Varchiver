@@ -1,10 +1,12 @@
 // Asset inspector component for the Inspector panel
 // E2-S2.1/S2.2/S2.3: Shows asset details, metadata, and status
 
+import { useEffect, useState } from 'react'
 import './AssetInspector.css'
 
 interface Asset {
   id: string
+  name: string | null
   tripId: string
   originType: 'source' | 'clip' | 'compilation'
   kind: 'raw' | 'highlight'
@@ -40,6 +42,7 @@ interface AssetInspectorProps {
   onToggleKind?: (assetId: string, newKind: 'raw' | 'highlight') => void
   onToggleMarkedForExport?: (assetId: string, nextValue: boolean) => void
   onToggleMarkedForUpload?: (assetId: string, nextValue: boolean) => void
+  onRename?: (assetId: string, name: string) => void
   onEdit?: () => void
 }
 
@@ -85,24 +88,64 @@ export function AssetInspector({
   onToggleKind,
   onToggleMarkedForExport,
   onToggleMarkedForUpload,
+  onRename,
   onEdit,
 }: AssetInspectorProps) {
+  const [draftName, setDraftName] = useState('')
+
+  useEffect(() => {
+    setDraftName(asset?.name || '')
+  }, [asset?.id, asset?.name])
+
   if (!asset) {
     return (
       <div className="inspector-empty">
-        <p>Select an asset to view details</p>
+        <p>Select an asset to view details and workflow actions</p>
       </div>
     )
   }
 
   const isMissing = asset.status === 'missing'
   const fileName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || ''
+  const trimmedName = draftName.trim()
+  const currentName = asset.name?.trim() || ''
+  const canSaveName =
+    asset.originType === 'compilation'
+      ? trimmedName.length > 0 && trimmedName !== currentName
+      : trimmedName !== currentName
 
   return (
     <div className="inspector-content">
       <div className="inspector-section">
-        <h4 className="inspector-section-title">File</h4>
-        <InfoRow label="Name" value={fileName} />
+        <h4 className="inspector-section-title">Asset</h4>
+        <div className="inspector-field">
+          <label className="inspector-field-label" htmlFor="asset-name-input">Name</label>
+          <div className="inspector-field-row">
+            <input
+              id="asset-name-input"
+              className="inspector-input"
+              value={draftName}
+              placeholder={asset.originType === 'compilation' ? 'Compilation name' : fileName}
+              onChange={(event) => setDraftName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && canSaveName) {
+                  onRename?.(asset.id, trimmedName)
+                }
+              }}
+            />
+            <button
+              className="inspector-inline-btn"
+              onClick={() => onRename?.(asset.id, trimmedName)}
+              disabled={!canSaveName}
+            >
+              Save
+            </button>
+          </div>
+        </div>
+        <InfoRow
+          label={asset.originType === 'compilation' ? 'Source' : 'File'}
+          value={asset.originType === 'compilation' ? 'Built from clips in this trip' : fileName}
+        />
         <InfoRow
           label="Status"
           value={isMissing ? 'Missing' : 'Ready'}
@@ -120,8 +163,8 @@ export function AssetInspector({
         />
         <InfoRow label="Category" value={asset.kind === 'raw' ? 'Raw' : 'Highlight'} />
         <InfoRow label="Storage" value={asset.storageMode === 'reference' ? 'Reference' : 'Managed Copy'} />
-        <InfoRow label="Marked Export" value={asset.markedForExport ? 'Yes' : 'No'} />
-        <InfoRow label="Marked Upload" value={asset.markedForUpload ? 'Yes' : 'No'} />
+        <InfoRow label="Export Queue" value={asset.markedForExport ? 'Marked' : 'Not Marked'} />
+        <InfoRow label="Upload Queue" value={asset.markedForUpload ? 'Marked' : 'Not Marked'} />
       </div>
 
       <div className="inspector-section">

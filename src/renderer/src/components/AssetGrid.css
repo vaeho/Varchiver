@@ -26,6 +26,31 @@
   gap: 8px;
 }
 
+.asset-toolbar-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-family: inherit;
+  font-weight: 500;
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background 150ms ease, opacity 150ms ease;
+  white-space: nowrap;
+}
+
+.asset-toolbar-btn:hover:not(:disabled) {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.asset-toolbar-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .asset-actions-wrap {
   position: relative;
 }
@@ -348,6 +373,13 @@
   left: auto;
   right: 4px;
   background: rgba(17, 24, 39, 0.82);
+  color: #ffffff;
+}
+
+.asset-card-badge--compilation {
+  left: auto;
+  right: 4px;
+  background: rgba(49, 46, 129, 0.82);
   color: #ffffff;
 }
 

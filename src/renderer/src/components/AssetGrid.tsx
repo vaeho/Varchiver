@@ -8,6 +8,7 @@ import './AssetGrid.css'
 
 interface Asset {
   id: string
+  name: string | null
   tripId: string
   originType: 'source' | 'clip' | 'compilation'
   kind: 'raw' | 'highlight'
@@ -79,6 +80,7 @@ function formatResolution(w: number, h: number): string {
 }
 
 function buildAssetLabel(asset: Asset): string {
+  if (asset.name?.trim()) return asset.name.trim()
   const fileName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || ''
   if (asset.originType === 'clip' && asset.startMs !== null && asset.endMs !== null) {
     return `${fileName} (${formatDuration(asset.startMs)} - ${formatDuration(asset.endMs)})`
@@ -103,6 +105,8 @@ function AssetCard({
   const fileName = buildAssetLabel(asset)
   const metaSegments = []
   const leftBadges = []
+  const rightBadge =
+    asset.originType === 'clip' ? 'Clip' : asset.originType === 'compilation' ? 'Compilation' : null
 
   if (asset.originType === 'clip' && asset.startMs !== null && asset.endMs !== null) {
     metaSegments.push(`${formatDuration(asset.durationMs)} clip`)
@@ -154,8 +158,14 @@ function AssetCard({
             {badge.label}
           </span>
         ))}
-        {asset.originType === 'clip' && (
-          <span className="asset-card-badge asset-card-badge--clip">Clip</span>
+        {rightBadge && (
+          <span
+            className={`asset-card-badge ${
+              asset.originType === 'clip' ? 'asset-card-badge--clip' : 'asset-card-badge--compilation'
+            }`}
+          >
+            {rightBadge}
+          </span>
         )}
       </div>
       <div className="asset-card-info">
@@ -180,6 +190,12 @@ interface ExportRecord {
 interface ActionNotice {
   tone: 'success' | 'warning' | 'error'
   message: string
+}
+
+interface SequenceRecord {
+  id: string
+  assetId: string | null
+  name: string
 }
 
 export function AssetGrid({
@@ -225,6 +241,7 @@ export function AssetGrid({
   const canMarkSelectedAsHighlight = selectedAssets.some((asset) => asset.kind !== 'highlight')
   const selectedNeedsExportMark = selectedAssets.some((asset) => !asset.markedForExport)
   const selectedNeedsUploadMark = selectedAssets.some((asset) => !asset.markedForUpload)
+  const canCreateCompilation = selectedAssets.length > 1
   const markedForExportCount = assets.filter((asset) => asset.markedForExport).length
   const markedForUploadCount = assets.filter((asset) => asset.markedForUpload).length
 
@@ -367,12 +384,42 @@ export function AssetGrid({
     await loadAssets()
   }
 
+  const handleCreateCompilation = async () => {
+    if (!canCreateCompilation) return
+
+    const compilationIndex = assets.filter((asset) => asset.originType === 'compilation').length + 1
+    const defaultName = `Compilation ${compilationIndex}`
+
+    setActionNotice(null)
+
+    try {
+      const created = (await window.electron.createSequence(tripId, defaultName)) as SequenceRecord
+
+      for (const asset of selectedAssets) {
+        await window.electron.addAssetToSequence(created.id, asset.id)
+      }
+
+      const refreshed = (await window.electron.listAssets(tripId)) as Asset[]
+      setAssets(refreshed)
+
+      const compilationAsset = refreshed.find((asset) => asset.id === created.assetId) || null
+      if (compilationAsset) {
+        setSelectedIds(new Set([compilationAsset.id]))
+        setAnchorId(compilationAsset.id)
+        onSelectAsset?.(compilationAsset)
+        onEditAsset?.(compilationAsset)
+      }
+    } catch (err) {
+      setActionNotice({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to create compilation.',
+      })
+    }
+  }
+
   const buildUploadTitle = (asset: Asset) => {
     const datePrefix = tripDate || new Date().toISOString().split('T')[0]
-    const sourceName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || 'Video'
-    if (asset.originType === 'clip' && asset.startMs !== null && asset.endMs !== null) {
-      return `${datePrefix} - ${tripName} - ${sourceName} ${formatDuration(asset.startMs)}-${formatDuration(asset.endMs)}`
-    }
+    const sourceName = buildAssetLabel(asset) || 'Video'
     return `${datePrefix} - ${tripName} - ${sourceName}`
   }
 
@@ -541,6 +588,10 @@ export function AssetGrid({
     setAnchorId(asset.id)
     setShowActionsMenu(false)
     onSelectAsset?.(asset)
+
+    if (asset.originType === 'compilation') {
+      onEditAsset?.(asset)
+    }
   }
 
   return (
@@ -585,6 +636,18 @@ export function AssetGrid({
               {runningAction === 'upload' ? 'Uploading...' : 'Upload Marked'}
             </button>
           )}
+          <button
+            className="asset-toolbar-btn"
+            onClick={() => void handleCreateCompilation()}
+            disabled={!canCreateCompilation}
+            title={
+              canCreateCompilation
+                ? 'Create a compilation from the selected assets'
+                : 'Select at least two assets, then create a compilation from them'
+            }
+          >
+            New Compilation
+          </button>
           <button
             className={`asset-select-mode-btn ${selectionMode ? 'asset-select-mode-btn--active' : ''}`}
             onClick={() => setSelectionMode((prev) => !prev)}
@@ -723,7 +786,7 @@ export function AssetGrid({
               asset={asset}
               selected={selectedIds.has(asset.id)}
               onSelect={(e) => handleCardSelect(asset, e)}
-              onDoubleClick={() => onEditAsset?.(asset)}
+              onDoubleClick={asset.originType === 'compilation' ? undefined : () => onEditAsset?.(asset)}
               thumbUrl={thumbnails[asset.id] || null}
             />
           ))}

@@ -8,7 +8,7 @@ This tracker covers active post-MVP stabilization work.
 |---|---|---|
 | RC1 Stability and Tooling | IN_PROGRESS | Editor trim-first workflow is in place; playback/performance validation still remains |
 | RC1 Manual QA | BLOCKED | Exploratory pass surfaced multiple P0 workflow blockers before formal cross-platform signoff |
-| RC1 UX and Workflow Corrections | IN_PROGRESS | Asset-first export/upload landed; compilation workflow and upload hardening still remain |
+| RC1 UX and Workflow Corrections | IN_PROGRESS | Trip-level compilations now land as real assets; upload hardening still remains |
 | RC1 Branch and Release Hygiene | NOT_STARTED | Consolidate branches and publish clean baseline |
 
 ## Story RC1-S1: Playback and Proxy Reliability
@@ -121,20 +121,22 @@ Progress Notes:
 
 ## Story RC1-S6: Sequence and Inspector Information Architecture
 - Story ID: `RC1-S6`
-- Status: `IN_PROGRESS`
+- Status: `DONE`
 - Priority: `P1`
-- Last Updated: `2026-03-05`
+- Last Updated: `2026-03-06`
 - Assignee: `vaeho`
 
 Task Checklist:
-- [ ] Clarify sequence purpose in-product with concise helper copy and empty-state guidance.
-- [ ] Reduce or collapse sequence panel footprint when empty to avoid hiding export controls.
-- [ ] Move sequence composition workflow out of single-asset context into trip-level compilation workflow.
-- [ ] Ensure sequence can compile clips across the selected trip library.
-- [ ] Clarify inspector panel naming/meaning in UI copy and layout.
+- [x] Clarify sequence purpose in-product with concise helper copy and empty-state guidance.
+- [x] Reduce or collapse sequence panel footprint when empty to avoid hiding export controls.
+- [x] Move sequence composition workflow out of single-asset context into trip-level compilation workflow.
+- [x] Ensure sequence can compile clips across the selected trip library.
+- [x] Clarify inspector panel naming/meaning in UI copy and layout.
 
 Progress Notes:
 - `2026-03-05` User QA flagged sequence placement/behavior confusion and inspector naming ambiguity.
+- `2026-03-06` Reworked the old sequence concept into real `Compilation` assets with toolbar-based creation from multi-selection and a dedicated compilation editor for preview, reordering, and adding more trip assets after creation.
+- `2026-03-06` Clarified inspector copy and added asset renaming so source clips, derived clips, and compilation assets can all be named cleanly without touching underlying files.
 
 ## Story RC1-S7: Export and Upload Workflow Redesign
 - Story ID: `RC1-S7`
@@ -149,7 +151,7 @@ Task Checklist:
 - [x] Keep preset values when toggling into Advanced so users can tweak from preset baseline.
 - [x] Support one-click bulk upload of selected prepared outputs.
 - [x] Add explicit upload-intent marking model (without removing raw/highlight categorization semantics).
-- [ ] Extend the bulk workflow to future compilation assets once sequence redesign lands.
+- [x] Extend the bulk workflow to future compilation assets once sequence redesign lands.
 - [ ] Validate YouTube upload end-to-end and harden failure reporting/retry UX.
 
 Progress Notes:
@@ -157,6 +159,7 @@ Progress Notes:
 - `2026-03-05` Export panel now explains disabled state and carries selected preset values into Advanced mode for tweak-based workflows.
 - `2026-03-06` Shifted export/upload controls into the trip asset grid: selected assets can now be marked for export/upload, acted on from the top-bar Actions menu, and filtered via dedicated `For Export` / `For Upload` tabs with one-click bulk actions.
 - `2026-03-06` `Create Clip` now syncs a real derived highlight asset into the grid so clips participate in the same asset-first export/upload workflow instead of remaining hidden internal-only records.
+- `2026-03-06` Compilation assets now export through the same bulk asset workflow as raw and clip-derived assets, so the remaining upload work is focused on YouTube validation and retry/reporting polish.
 
 ## Story RC1-S8: Preview Performance and Perceived Latency
 - Story ID: `RC1-S8`
