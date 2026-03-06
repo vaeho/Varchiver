@@ -29,9 +29,55 @@ export function formatFFmpegError(raw: string): string {
   if (raw.includes('timeout')) {
     return 'Operation timed out. The file may be too large or the system too busy.'
   }
-  // Return a trimmed version if nothing matched
-  const firstLine = raw.split('\n').find((l) => l.trim().length > 0) || raw
-  return firstLine.length > 150 ? firstLine.slice(0, 150) + '...' : firstLine
+
+  const lines = raw
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+
+  const noisePrefixes = [
+    'ffmpeg version',
+    'built with',
+    'configuration:',
+    'libavutil',
+    'libavcodec',
+    'libavformat',
+    'libavdevice',
+    'libavfilter',
+    'libswscale',
+    'libswresample',
+    'libpostproc',
+    'Input #',
+    'Output #',
+    'Metadata:',
+    'Stream mapping:',
+    'Press [q] to stop',
+  ]
+
+  const meaningfulLine =
+    [...lines].reverse().find((line) => {
+      const lower = line.toLowerCase()
+      if (noisePrefixes.some((prefix) => lower.startsWith(prefix.toLowerCase()))) {
+        return false
+      }
+      return (
+        lower.includes('error') ||
+        lower.includes('failed') ||
+        lower.includes('invalid') ||
+        lower.includes('unsupported') ||
+        lower.includes('could not') ||
+        lower.includes('unable to') ||
+        lower.includes('no such file') ||
+        lower.includes('permission denied')
+      )
+    }) ||
+    lines.find((line) => {
+      const lower = line.toLowerCase()
+      return !noisePrefixes.some((prefix) => lower.startsWith(prefix.toLowerCase()))
+    }) ||
+    raw
+
+  return meaningfulLine.length > 180 ? meaningfulLine.slice(0, 180) + '...' : meaningfulLine
 }
 
 /**

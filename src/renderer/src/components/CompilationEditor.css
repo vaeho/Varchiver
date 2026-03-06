@@ -135,6 +135,8 @@
 .compilation-preview-controls {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 10px 16px;
   border-top: 1px solid var(--color-panel-divider);
@@ -142,6 +144,29 @@
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0)),
     var(--color-panel-bg);
+}
+
+.compilation-preview-controls-main {
+  min-width: 0;
+  flex: 1 1 520px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.compilation-preview-transport {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.compilation-preview-progress {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .compilation-ctrl-btn {
@@ -193,6 +218,7 @@
 }
 
 .compilation-preview-volume {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -411,4 +437,76 @@
 .compilation-item-card-actions button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+@media (max-width: 1440px) {
+  .compilation-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compilation-editor-sidebar {
+    border-left: none;
+    border-top: 1px solid var(--color-panel-divider);
+  }
+}
+
+@media (max-width: 1120px) {
+  .compilation-preview-controls {
+    align-items: stretch;
+  }
+
+  .compilation-preview-controls-main {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+
+  .compilation-preview-progress {
+    flex-basis: 100%;
+  }
+
+  .compilation-preview-time {
+    min-width: 0;
+    flex: 0 0 auto;
+  }
+
+  .compilation-preview-volume {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 860px) {
+  .compilation-editor-header {
+    flex-wrap: wrap;
+  }
+
+  .compilation-preview-controls {
+    padding: 10px 12px;
+  }
+
+  .compilation-preview-transport {
+    gap: 8px;
+  }
+
+  .compilation-preview-progress {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .compilation-preview-slider {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .compilation-preview-time {
+    width: 100%;
+    text-align: left;
+  }
+
+  .compilation-preview-volume {
+    margin-left: 0;
+  }
+
+  .compilation-add-row {
+    flex-direction: column;
+  }
 }

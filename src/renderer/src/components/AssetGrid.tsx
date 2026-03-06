@@ -50,6 +50,8 @@ interface AssetGridProps {
   onRequestUpload?: (assets: Asset[]) => void
   selectedAssetId?: string | null
   refreshKey?: number
+  filter: 'all' | 'raw' | 'highlight' | 'markedExport' | 'markedUpload'
+  onFilterChange: (filter: 'all' | 'raw' | 'highlight' | 'markedExport' | 'markedUpload') => void
   assetMutation?: {
     nonce: number
     type: 'patch' | 'remove'
@@ -232,6 +234,8 @@ export function AssetGrid({
   onRequestUpload,
   selectedAssetId,
   refreshKey,
+  filter,
+  onFilterChange,
   assetMutation,
 }: AssetGridProps) {
   const [assets, setAssets] = useState<Asset[]>([])
@@ -256,7 +260,6 @@ export function AssetGrid({
     skipped: number
     errors: number
   } | null>(null)
-  const [filter, setFilter] = useState<'all' | 'raw' | 'highlight' | 'markedExport' | 'markedUpload'>('all')
   const actionsMenuRef = useRef<HTMLDivElement>(null)
   const actionsButtonRef = useRef<HTMLButtonElement>(null)
   const contextMenuRef = useRef<HTMLDivElement>(null)
@@ -733,7 +736,7 @@ export function AssetGrid({
               key={f}
               className={`asset-filter-btn ${filter === f ? 'asset-filter-btn--active' : ''}`}
               onClick={() => {
-                setFilter(f)
+                onFilterChange(f)
                 setActionNotice(null)
               }}
             >

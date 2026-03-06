@@ -247,6 +247,7 @@ export function CompilationEditor({
   const pendingSeekMsRef = useRef<number | null>(null)
   const pendingSegmentOffsetMsRef = useRef(0)
   const pendingAutoPlayRef = useRef(false)
+  const externalSeekInFlightRef = useRef(false)
 
   const loadCompilationData = useCallback(async () => {
     setLoading(true)
@@ -340,6 +341,36 @@ export function CompilationEditor({
   useEffect(() => {
     let cancelled = false
 
+    const seekWithinPreview = async (video: HTMLVideoElement, nextSeekMs: number) => {
+      externalSeekInFlightRef.current = true
+      video.pause()
+
+      await new Promise<void>((resolve) => {
+        const finalize = () => {
+          video.removeEventListener('seeked', finalize)
+          externalSeekInFlightRef.current = false
+          resolve()
+        }
+
+        video.addEventListener('seeked', finalize, { once: true })
+        video.currentTime = nextSeekMs / 1000
+
+        window.setTimeout(() => {
+          if (externalSeekInFlightRef.current) {
+            finalize()
+          }
+        }, 250)
+      })
+
+      if (pendingAutoPlayRef.current) {
+        try {
+          await video.play()
+        } catch {
+          setIsPlaying(false)
+        }
+      }
+    }
+
     const preparePreview = async () => {
       if (!currentSegment) {
         setVideoSrc(null)
@@ -359,12 +390,7 @@ export function CompilationEditor({
         currentSourceAssetIdRef.current === currentSegment.sourceAssetId &&
         currentVideo.readyState >= 1
       ) {
-        currentVideo.currentTime = nextSeekMs / 1000
-        if (pendingAutoPlayRef.current) {
-          void currentVideo.play().catch(() => {
-            setIsPlaying(false)
-          })
-        }
+        await seekWithinPreview(currentVideo, nextSeekMs)
         return
       }
 
@@ -419,7 +445,10 @@ export function CompilationEditor({
           index === flattenedSegments.length - 1
             ? totalDurationMs
             : flattenedSegments[index + 1].cumulativeStartMs
-        return clampedMs >= segment.cumulativeStartMs && clampedMs <= nextBoundary
+        if (index === flattenedSegments.length - 1) {
+          return clampedMs >= segment.cumulativeStartMs && clampedMs <= nextBoundary
+        }
+        return clampedMs >= segment.cumulativeStartMs && clampedMs < nextBoundary
       })
       const safeIndex = targetIndex === -1 ? flattenedSegments.length - 1 : targetIndex
       const targetSegment = flattenedSegments[safeIndex]
@@ -568,7 +597,7 @@ export function CompilationEditor({
   const jumpToTopLevelItem = (itemId: string) => {
     const firstSegment = flattenedSegments.find((segment) => segment.topLevelItemId === itemId)
     if (!firstSegment) return
-    jumpToOverallMs(firstSegment.cumulativeStartMs)
+    jumpToOverallMs(firstSegment.cumulativeStartMs, isPlaying)
   }
 
   return (
@@ -620,7 +649,7 @@ export function CompilationEditor({
                 onPause={() => setIsPlaying(false)}
                 onTimeUpdate={() => {
                   const video = videoRef.current
-                  if (!video || !currentSegment) return
+                  if (!video || !currentSegment || externalSeekInFlightRef.current) return
 
                   const withinSegmentMs = Math.max(
                     0,
@@ -662,42 +691,48 @@ export function CompilationEditor({
           </div>
 
           <div className="compilation-preview-controls">
-            <button
-              className="compilation-ctrl-btn"
-              aria-label="Back 5 seconds"
-              title="Back 5 seconds"
-              onClick={() => jumpToOverallMs(Math.max(0, playheadMs - 5000), isPlaying)}
-            >
-              -5s
-            </button>
-            <button
-              className="compilation-ctrl-btn compilation-ctrl-btn--accent compilation-preview-play-btn"
-              aria-label={isPlaying ? 'Pause' : 'Play'}
-              title={isPlaying ? 'Pause' : 'Play'}
-              onClick={() => void handleTogglePlayback()}
-            >
-              {isPlaying ? '\u23F8' : '\u25B6'}
-            </button>
-            <button
-              className="compilation-ctrl-btn"
-              aria-label="Forward 5 seconds"
-              title="Forward 5 seconds"
-              onClick={() => jumpToOverallMs(Math.min(totalDurationMs, playheadMs + 5000), isPlaying)}
-            >
-              +5s
-            </button>
-            <input
-              className="compilation-preview-slider"
-              type="range"
-              min={0}
-              max={Math.max(totalDurationMs, 1)}
-              step={100}
-              value={Math.min(playheadMs, totalDurationMs)}
-              onChange={(event) => jumpToOverallMs(Number(event.target.value), isPlaying)}
-            />
-            <span className="compilation-preview-time">
-              {formatTime(playheadMs)} / {formatTime(totalDurationMs)}
-            </span>
+            <div className="compilation-preview-controls-main">
+              <div className="compilation-preview-transport">
+                <button
+                  className="compilation-ctrl-btn"
+                  aria-label="Back 5 seconds"
+                  title="Back 5 seconds"
+                  onClick={() => jumpToOverallMs(Math.max(0, playheadMs - 5000), isPlaying)}
+                >
+                  -5s
+                </button>
+                <button
+                  className="compilation-ctrl-btn compilation-ctrl-btn--accent compilation-preview-play-btn"
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                  title={isPlaying ? 'Pause' : 'Play'}
+                  onClick={() => void handleTogglePlayback()}
+                >
+                  {isPlaying ? '\u23F8' : '\u25B6'}
+                </button>
+                <button
+                  className="compilation-ctrl-btn"
+                  aria-label="Forward 5 seconds"
+                  title="Forward 5 seconds"
+                  onClick={() => jumpToOverallMs(Math.min(totalDurationMs, playheadMs + 5000), isPlaying)}
+                >
+                  +5s
+                </button>
+              </div>
+              <div className="compilation-preview-progress">
+                <input
+                  className="compilation-preview-slider"
+                  type="range"
+                  min={0}
+                  max={Math.max(totalDurationMs, 1)}
+                  step={100}
+                  value={Math.min(playheadMs, totalDurationMs)}
+                  onChange={(event) => jumpToOverallMs(Number(event.target.value), isPlaying)}
+                />
+                <span className="compilation-preview-time">
+                  {formatTime(playheadMs)} / {formatTime(totalDurationMs)}
+                </span>
+              </div>
+            </div>
             <div className="compilation-preview-volume">
               <button
                 className="compilation-preview-volume-btn"

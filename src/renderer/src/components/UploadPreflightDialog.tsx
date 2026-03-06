@@ -47,8 +47,8 @@ interface UploadPreflightDialogProps {
 }
 
 const PRESETS: { id: PresetId; label: string; description: string }[] = [
-  { id: 'high', label: 'High', description: '4K, 45 Mbps, H.265' },
-  { id: 'balanced', label: 'Balanced', description: '4K, 24 Mbps, H.265' },
+  { id: 'high', label: 'High', description: '4K, 45 Mbps, H.264' },
+  { id: 'balanced', label: 'Balanced', description: '4K, 24 Mbps, H.264' },
   { id: 'smaller', label: 'Smaller / Faster', description: '1080p, 12 Mbps, H.264' },
 ]
 
@@ -76,12 +76,12 @@ function getPresetDefaults(presetId: PresetId): {
   fpsMode: FpsMode
 } {
   if (presetId === 'high') {
-    return { resolution: 'source', bitrate: 45000, codec: 'h265', fpsMode: 'preserve' }
+    return { resolution: 'source', bitrate: 45000, codec: 'h264', fpsMode: 'preserve' }
   }
   if (presetId === 'smaller') {
     return { resolution: '1080p', bitrate: 12000, codec: 'h264', fpsMode: 'cap60' }
   }
-  return { resolution: 'source', bitrate: 24000, codec: 'h265', fpsMode: 'preserve' }
+  return { resolution: 'source', bitrate: 24000, codec: 'h264', fpsMode: 'preserve' }
 }
 
 function getRequestedExportSettings(

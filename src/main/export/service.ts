@@ -312,6 +312,30 @@ function buildResolutionFilter(
   return null
 }
 
+function buildOutputEncodingArgs(
+  codec: string,
+  bitrate: number,
+  audioMode: string
+): string[] {
+  const args = ['-threads', String(getExportThreadCount()), '-c:v', codec, '-pix_fmt', 'yuv420p']
+
+  if (codec === 'libx265') {
+    args.push('-tag:v', 'hvc1')
+  }
+
+  args.push('-b:v', `${bitrate}k`)
+
+  if (audioMode === 'mute') {
+    args.push('-an')
+  } else {
+    args.push('-c:a', 'aac', '-b:a', '192k')
+  }
+
+  args.push('-movflags', '+faststart')
+
+  return args
+}
+
 /**
  * Export a single clip to a file.
  */
@@ -358,10 +382,9 @@ async function exportClip(
 
   const args: string[] = []
 
-  // Input seeking (fast seek)
-  args.push('-ss', String(clip.startMs / 1000))
   args.push('-i', effectivePath)
-  args.push('-to', String((clip.endMs - clip.startMs) / 1000))
+  args.push('-ss', String(clip.startMs / 1000))
+  args.push('-t', String((clip.endMs - clip.startMs) / 1000))
 
   // Video filters
   const filters: string[] = []
@@ -385,24 +408,7 @@ async function exportClip(
     args.push('-vf', filters.join(','))
   }
 
-  // Video codec & bitrate
-  args.push('-threads', String(getExportThreadCount()))
-  args.push('-c:v', codec)
-  args.push('-pix_fmt', 'yuv420p')
-  if (codec === 'libx265') {
-    args.push('-tag:v', 'hvc1')
-  }
-  args.push('-b:v', `${bitrate}k`)
-
-  // Audio
-  if (clip.audioMode === 'mute') {
-    args.push('-an')
-  } else {
-    args.push('-c:a', 'aac', '-b:a', '192k')
-  }
-
-  // MP4 optimizations
-  args.push('-movflags', '+faststart')
+  args.push(...buildOutputEncodingArgs(codec, bitrate, clip.audioMode))
   args.push('-y', outputPath)
 
   try {
@@ -527,13 +533,19 @@ async function exportSequence(
     const outputPath = join(outputDir, outputName)
     const ffmpeg = getFfmpegPath()
 
+    const preset = options.presetId !== 'advanced_custom'
+      ? PRESETS[options.presetId]
+      : null
+    const settings = options.advancedSettings
+    const bitrate = settings?.bitrate ?? preset?.bitrate ?? 24_000
+    const requestedCodec = settings?.codec ?? preset?.codec ?? 'h264'
+    const { codec } = await resolveCodec(requestedCodec)
+
     await runFfmpegCommand(exportId, ffmpeg, [
-      '-threads', String(getExportThreadCount()),
       '-f', 'concat',
       '-safe', '0',
       '-i', concatListPath,
-      '-c', 'copy',
-      '-movflags', '+faststart',
+      ...buildOutputEncodingArgs(codec, bitrate, 'inherit'),
       '-y',
       outputPath,
     ], {
