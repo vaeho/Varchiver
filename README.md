@@ -1,6 +1,6 @@
 # Varchiver
 
-![Varchiver icon](images/icon.png)
+<img src="images/icon.png" alt="Varchiver icon" width="120" />
 
 Varchiver is a desktop app for organizing snowboard and action-footage trips, cutting highlights quickly, building simple compilations, and uploading straight to YouTube without turning the workflow into a full NLE.
 
