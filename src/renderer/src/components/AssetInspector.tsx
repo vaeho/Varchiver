@@ -33,6 +33,9 @@ interface Asset {
   zoomPreset: string | null
   markedForExport: boolean
   markedForUpload: boolean
+  uploadedToYoutube: boolean
+  youtubeVideoId: string | null
+  youtubePlaylistId: string | null
 }
 
 interface AssetInspectorProps {
@@ -183,6 +186,13 @@ export function AssetInspector({
         <InfoRow label="Storage" value={asset.storageMode === 'reference' ? 'Reference' : 'Managed Copy'} />
         <InfoRow label="Export Queue" value={asset.markedForExport ? 'Marked' : 'Not Marked'} />
         <InfoRow label="Upload Queue" value={asset.markedForUpload ? 'Marked' : 'Not Marked'} />
+        <InfoRow
+          label="Upload Status"
+          value={asset.uploadedToYoutube ? 'Uploaded' : 'Not Uploaded'}
+          className={asset.uploadedToYoutube ? 'text-success' : ''}
+        />
+        {asset.youtubeVideoId && <InfoRow label="YouTube Video" value={asset.youtubeVideoId} />}
+        {asset.youtubePlaylistId && <InfoRow label="Playlist" value={asset.youtubePlaylistId} />}
       </div>
 
       <div className="inspector-section">

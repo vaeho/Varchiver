@@ -129,18 +129,57 @@ const api = {
     title: string
     description: string
     visibility: 'unlisted' | 'private' | 'public'
-  }): Promise<unknown> => ipcRenderer.invoke(IPC_CHANNELS.UPLOAD_CREATE_JOB, input),
+    forceReupload?: boolean
+  }): Promise<{
+    job: {
+      id: string
+      exportId: string
+      provider: string
+      visibility: 'unlisted' | 'private' | 'public'
+      title: string | null
+      description: string | null
+      youtubeVideoId: string | null
+      youtubePlaylistId: string | null
+      uploadSessionUrl: string | null
+      status: 'queued' | 'running' | 'success' | 'failed' | 'paused' | 'skipped'
+      skipReason: string | null
+      retryCount: number
+      errorCode: string | null
+      errorMessage: string | null
+      keepGeneratedFile: boolean | null
+      createdAt: string
+    }
+    queueState: 'created' | 'requeued' | 'already_running' | 'already_uploaded'
+  }> => ipcRenderer.invoke(IPC_CHANNELS.UPLOAD_CREATE_JOB, input),
   listUploads: (tripId: string): Promise<unknown[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.UPLOAD_LIST, tripId),
+  getUploadVideoStatuses: (
+    videoIds: string[]
+  ): Promise<Array<{
+    videoId: string
+    uploadStatus: string | null
+    processingStatus: string | null
+    rejectionReason: string | null
+    failureReason: string | null
+  }>> => ipcRenderer.invoke(IPC_CHANNELS.UPLOAD_VIDEO_STATUS, videoIds),
   runUploadQueue: (
     tripId: string,
     tripName: string,
     tripDate: string | null
   ): Promise<{
-    uploaded: { jobId: string; videoId: string; title: string }[]
-    failed: { jobId: string; error: string }[]
-    skipped: { jobId: string; reason: string }[]
+    uploaded: {
+      jobId: string
+      exportId: string
+      videoId: string
+      title: string
+      playlistStatus: 'added' | 'not_requested' | 'failed'
+      warning?: string
+    }[]
+    failed: { jobId: string; exportId: string; title: string; error: string; retryCount: number }[]
+    skipped: { jobId: string; exportId: string; title: string; reason: string }[]
   }> => ipcRenderer.invoke(IPC_CHANNELS.UPLOAD_RUN_QUEUE, tripId, tripName, tripDate),
+  cancelUploadQueue: (tripId: string): Promise<{ cancelled: boolean }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPLOAD_CANCEL_QUEUE, tripId),
 
   // Export
   getExportPresets: (): Promise<unknown> =>
@@ -153,6 +192,7 @@ const api = {
       sourceType: string
       sourceId: string
       presetId: string
+      exportId?: string
       advancedSettings?: unknown
     }
   ): Promise<{
@@ -166,6 +206,8 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_LIST, tripId),
   deleteExport: (id: string): Promise<{ success: boolean }> =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_DELETE, id),
+  cancelActiveExports: (): Promise<{ cancelled: number }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_CANCEL_ACTIVE),
 
   // Export cleanup
   cleanupExport: (

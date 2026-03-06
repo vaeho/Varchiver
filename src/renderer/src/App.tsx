@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { Shell } from './components/Shell'
 import { TripList } from './components/TripList'
@@ -7,6 +7,8 @@ import { AssetGrid } from './components/AssetGrid'
 import { AssetInspector } from './components/AssetInspector'
 import { ClipEditor } from './components/ClipEditor'
 import { CompilationEditor } from './components/CompilationEditor'
+import { UploadPreflightDialog, type UploadLaunchRequest } from './components/UploadPreflightDialog'
+import { UploadActivityPanel } from './components/UploadActivityPanel'
 
 interface Trip {
   id: string
@@ -47,6 +49,9 @@ interface SelectedAsset {
   zoomPreset: string | null
   markedForExport: boolean
   markedForUpload: boolean
+  uploadedToYoutube: boolean
+  youtubeVideoId: string | null
+  youtubePlaylistId: string | null
 }
 
 interface EditingContext {
@@ -60,13 +65,85 @@ interface SequenceRecord {
   assetId: string | null
 }
 
+interface AssetMutation {
+  nonce: number
+  type: 'patch' | 'remove'
+  ids: string[]
+  changes?: Partial<SelectedAsset>
+}
+
 interface ExportRecord {
   id: string
   sourceType: string
   sourceId: string
+  presetId: string
+  resolution: string | null
+  videoCodec: string | null
+  audioCodec: string | null
+  bitrateKbps: number | null
+  fps: number | null
+  container: string | null
   status: string
   outputPath: string | null
+  outputExists: boolean
+  progress: number
+  errorMessage: string | null
   createdAt: string
+}
+
+interface UploadJobRecord {
+  id: string
+  exportId: string
+  youtubeVideoId?: string | null
+  createdAt: string
+  status: 'queued' | 'running' | 'success' | 'failed' | 'paused' | 'skipped'
+  skipReason: string | null
+  errorMessage: string | null
+  progress: number
+  uploadedBytes: number | null
+  totalBytes: number | null
+  runtimeState: 'starting' | 'uploading' | null
+}
+
+interface VideoStatusRecord {
+  videoId: string
+  uploadStatus: string | null
+  processingStatus: string | null
+  rejectionReason: string | null
+  failureReason: string | null
+}
+
+interface UploadActivityItemState {
+  assetId: string
+  label: string
+  durationLabel: string
+  stage:
+    | 'pending'
+    | 'checking'
+    | 'exporting'
+    | 'queueing'
+    | 'queued'
+    | 'uploading'
+    | 'processing'
+    | 'uploaded'
+    | 'already_running'
+    | 'already_uploaded'
+    | 'failed_export'
+    | 'failed_queue'
+    | 'failed_upload'
+    | 'stopped'
+  detail?: string
+  exportId?: string | null
+  progress?: number
+}
+
+interface UploadActivityState {
+  tripId: string
+  title: string
+  status: string
+  collapsed: boolean
+  canDismiss: boolean
+  items: UploadActivityItemState[]
 }
 
 function formatDuration(ms: number): string {
@@ -77,7 +154,7 @@ function formatDuration(ms: number): string {
   return `${min}:${sec.toString().padStart(2, '0')}`
 }
 
-function buildAssetLabel(asset: SelectedAsset): string {
+function buildUploadAssetLabel(asset: SelectedAsset): string {
   if (asset.name?.trim()) return asset.name.trim()
   const fileName = asset.sourcePath.split('/').pop() || asset.sourcePath.split('\\').pop() || ''
   if (asset.originType === 'clip' && asset.startMs !== null && asset.endMs !== null) {
@@ -86,11 +163,57 @@ function buildAssetLabel(asset: SelectedAsset): string {
   return fileName
 }
 
-interface AssetMutation {
-  nonce: number
-  type: 'patch' | 'remove'
-  ids: string[]
-  changes?: Partial<SelectedAsset>
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let unitIndex = 0
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024
+    unitIndex += 1
+  }
+  return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[unitIndex]}`
+}
+
+function confirmReupload(label: string): boolean {
+  return window.confirm(`"${label}" was already uploaded to YouTube.\n\nDo you want to upload it again?`)
+}
+
+function getPreferredUploadJob(jobs: UploadJobRecord[], exportId: string): UploadJobRecord | undefined {
+  const matchingJobs = jobs.filter((job) => job.exportId === exportId)
+  if (matchingJobs.length === 0) return undefined
+
+  const statusPriority: Record<UploadJobRecord['status'], number> = {
+    running: 6,
+    queued: 5,
+    failed: 4,
+    paused: 3,
+    skipped: 2,
+    success: 1,
+  }
+
+  return [...matchingJobs].sort((left, right) => {
+    const priorityDelta = statusPriority[right.status] - statusPriority[left.status]
+    if (priorityDelta !== 0) return priorityDelta
+    return right.createdAt.localeCompare(left.createdAt)
+  })[0]
+}
+
+function matchesRequestedExport(record: ExportRecord, assetId: string, request: UploadLaunchRequest): boolean {
+  return (
+    record.sourceType === 'asset' &&
+    record.sourceId === assetId &&
+    record.status === 'success' &&
+    Boolean(record.outputPath) &&
+    record.outputExists &&
+    record.presetId === request.presetId &&
+    (record.resolution || null) === request.resolution &&
+    (record.videoCodec || null) === request.videoCodec &&
+    (record.audioCodec || null) === request.audioCodec &&
+    (record.bitrateKbps || null) === request.bitrateKbps &&
+    (record.fps || null) === request.fps &&
+    (record.container || 'mp4') === 'mp4'
+  )
 }
 
 function CanvasPlaceholder() {
@@ -119,6 +242,10 @@ export function App(): React.ReactElement {
   const [tripCreateToggleSignal, setTripCreateToggleSignal] = useState(0)
   const [isTripCreateVisible, setIsTripCreateVisible] = useState(false)
   const [assetMutation, setAssetMutation] = useState<AssetMutation | null>(null)
+  const [uploadRequest, setUploadRequest] = useState<SelectedAsset[] | null>(null)
+  const [uploadActivity, setUploadActivity] = useState<UploadActivityState | null>(null)
+  const uploadCancelledRef = useRef(false)
+  const uploadPollRef = useRef<number | null>(null)
 
   const handleSelectTrip = useCallback((trip: Trip | null) => {
     setSelectedTrip(trip)
@@ -170,6 +297,159 @@ export function App(): React.ReactElement {
       ids,
     })
   }, [])
+
+  const updateUploadActivityItems = useCallback((
+    assetIds: string[],
+    changes: Partial<UploadActivityItemState> | ((item: UploadActivityItemState) => Partial<UploadActivityItemState>)
+  ) => {
+    setUploadActivity((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        items: prev.items.map((item) => {
+          if (!assetIds.includes(item.assetId)) return item
+          const nextChanges = typeof changes === 'function' ? changes(item) : changes
+          return { ...item, ...nextChanges }
+        }),
+      }
+    })
+  }, [])
+
+  const stopUploadPolling = useCallback(() => {
+    if (uploadPollRef.current !== null) {
+      window.clearInterval(uploadPollRef.current)
+      uploadPollRef.current = null
+    }
+  }, [])
+
+  const refreshSelectedAsset = useCallback(async () => {
+    if (!selectedAsset?.id) return
+    const freshAsset = (await window.electron.getAsset(selectedAsset.id)) as SelectedAsset | null
+    setSelectedAsset(freshAsset)
+  }, [selectedAsset?.id])
+
+  const refreshAssetsAfterUpload = useCallback(async () => {
+    refreshGrid()
+    await refreshSelectedAsset()
+  }, [refreshSelectedAsset])
+
+  const syncUploadActivityFromJobs = useCallback(async (tripId: string) => {
+    const [jobs, exports] = await Promise.all([
+      window.electron.listUploads(tripId) as Promise<UploadJobRecord[]>,
+      window.electron.listExports(tripId) as Promise<ExportRecord[]>,
+    ])
+
+    setUploadActivity((prev) => {
+      if (!prev || prev.tripId !== tripId) return prev
+
+      const hasRunningJob = jobs.some((job) => job.status === 'running')
+      const hasQueuedJob = jobs.some((job) => job.status === 'queued')
+
+      const items: UploadActivityItemState[] = prev.items.map((item) => {
+        if (!item.exportId) return item
+        const exportRecord = exports.find((candidate) => candidate.id === item.exportId)
+        const job = getPreferredUploadJob(jobs, item.exportId)
+
+        if (exportRecord?.status === 'running') {
+          const progress = Math.max(0, Math.min(100, exportRecord.progress || 0))
+          return {
+            ...item,
+            stage: 'exporting',
+            progress,
+            detail: `Exporting ${Math.round(progress)}%`,
+          }
+        }
+
+        if (exportRecord?.status === 'failed' && !job) {
+          return {
+            ...item,
+            stage: 'failed_export',
+            progress: 0,
+            detail: exportRecord.errorMessage || 'Export failed.',
+          }
+        }
+
+        if (!job) {
+          if (exportRecord?.status === 'success') {
+            return {
+              ...item,
+              stage: 'queueing',
+              progress: 100,
+              detail: 'Export ready. Finalizing upload queue...',
+            }
+          }
+          return item
+        }
+
+        if (job.status === 'running') {
+          const progress = Math.max(0, Math.min(100, job.progress || 0))
+          const transferDetail =
+            job.uploadedBytes !== null && job.totalBytes
+              ? `${formatBytes(job.uploadedBytes)} of ${formatBytes(job.totalBytes)}`
+              : null
+          const detail =
+            job.runtimeState === 'starting'
+              ? 'Starting YouTube upload...'
+              : transferDetail
+                ? `Uploading ${Math.round(progress)}% · ${transferDetail}`
+                : `Uploading ${Math.round(progress)}%`
+
+          return { ...item, stage: 'uploading', progress, detail }
+        }
+        if (job.status === 'queued') {
+          return {
+            ...item,
+            stage: 'queued',
+            progress: 0,
+            detail: hasRunningJob
+              ? 'Waiting for the current upload to finish.'
+              : 'Waiting for YouTube upload startup.',
+          }
+        }
+        if (job.status === 'success') {
+          return { ...item, stage: 'uploaded', progress: 100, detail: 'Uploaded to YouTube.' }
+        }
+        if (job.status === 'failed') {
+          return {
+            ...item,
+            stage: 'failed_upload',
+            progress: 0,
+            detail: job.errorMessage || 'Upload failed.',
+          }
+        }
+        if (job.status === 'paused' || job.status === 'skipped') {
+          return {
+            ...item,
+            stage: 'stopped',
+            progress: 0,
+            detail: job.skipReason || 'Upload stopped.',
+          }
+        }
+
+        return item
+      })
+
+      let status = prev.status
+      const hasExportingItem = items.some((item) => item.stage === 'exporting')
+      const hasUploadingItem = items.some((item) => item.stage === 'uploading')
+
+      if (hasExportingItem && hasUploadingItem) {
+        status = 'Exporting and uploading in the background.'
+      } else if (hasExportingItem) {
+        status = 'Preparing exports in the background.'
+      } else if (hasRunningJob || hasUploadingItem) {
+        status = 'Uploading in the background.'
+      } else if (hasQueuedJob) {
+        status = 'Starting the YouTube upload queue...'
+      }
+
+      return { ...prev, items, status }
+    })
+  }, [])
+
+  useEffect(() => () => {
+    stopUploadPolling()
+  }, [stopUploadPolling])
 
   const handleClipsChanged = async () => {
     refreshGrid()
@@ -287,50 +567,301 @@ export function App(): React.ReactElement {
     }
   }
 
-  const handleUploadAsset = async (assetId: string) => {
-    if (!selectedTrip) return
+  const handleRequestUpload = useCallback((assets: SelectedAsset[]) => {
+    if (assets.length === 0) return
+    setUploadRequest(assets)
+  }, [])
 
-    const ytStatus = await window.electron.ytStatus()
-    if (!ytStatus.connected) {
-      throw new Error('Connect your YouTube account in Settings before uploading.')
+  const handleStartUploadBatch = useCallback(async (request: UploadLaunchRequest) => {
+    if (!selectedTrip || !uploadRequest || uploadRequest.length === 0) {
+      return
     }
 
-    const asset = (await window.electron.getAsset(assetId)) as SelectedAsset | null
-    if (!asset) {
-      throw new Error('The selected asset could not be loaded.')
-    }
+    const batchAssets = [...uploadRequest]
+    const trip = selectedTrip
 
-    const exports = (await window.electron.listExports(selectedTrip.id)) as ExportRecord[]
-    const latestSuccessful = exports
-      .filter((record) => {
-        return (
-          record.sourceType === 'asset' &&
-          record.sourceId === assetId &&
-          record.status === 'success' &&
-          Boolean(record.outputPath)
-        )
-      })
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
-
-    if (!latestSuccessful?.outputPath) {
-      throw new Error('Export this asset before uploading it.')
-    }
-
-    const datePrefix = selectedTrip.date || new Date().toISOString().split('T')[0]
-    await window.electron.createUploadJob({
-      exportId: latestSuccessful.id,
-      title: `${datePrefix} - ${selectedTrip.name} - ${buildAssetLabel(asset) || 'Video'}`,
-      description: '',
-      visibility: 'unlisted',
+    uploadCancelledRef.current = false
+    stopUploadPolling()
+    setUploadActivity({
+      tripId: trip.id,
+      title: `Upload ${trip.name}`,
+      status: 'Preparing exports in the background.',
+      collapsed: false,
+      canDismiss: false,
+      items: batchAssets.map((asset) => ({
+        assetId: asset.id,
+        label: buildUploadAssetLabel(asset),
+        durationLabel: formatDuration(asset.durationMs),
+        stage: 'pending',
+        })),
     })
+    void syncUploadActivityFromJobs(trip.id)
+    uploadPollRef.current = window.setInterval(() => {
+      void syncUploadActivityFromJobs(trip.id)
+    }, 1000)
 
-    const report = await window.electron.runUploadQueue(selectedTrip.id, selectedTrip.name, selectedTrip.date)
-    if (report.failed.length > 0 || report.skipped.length > 0) {
-      throw new Error(
-        `Upload finished with ${report.uploaded.length} uploaded, ${report.failed.length} failed, and ${report.skipped.length} skipped.`
-      )
-    }
-  }
+    void (async () => {
+      let queuedUploads = 0
+      let queueRunPromise: Promise<unknown> | null = null
+
+      const ensureQueueRunning = () => {
+        if (queueRunPromise) return
+
+        setUploadActivity((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: 'Uploading in the background.',
+              }
+            : prev
+        )
+
+        queueRunPromise = window.electron.runUploadQueue(trip.id, trip.name, trip.date)
+      }
+
+      try {
+        const existingExports = (await window.electron.listExports(trip.id)) as ExportRecord[]
+
+        for (const asset of batchAssets) {
+          if (uploadCancelledRef.current) break
+
+          updateUploadActivityItems([asset.id], {
+            stage: 'checking',
+            detail: 'Checking for a matching export...',
+          })
+
+          const reusableExport = existingExports
+            .filter((record) => matchesRequestedExport(record, asset.id, request))
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+
+          let exportId = reusableExport?.id || null
+
+          if (reusableExport) {
+            updateUploadActivityItems([asset.id], {
+              exportId,
+              stage: 'queueing',
+              progress: 100,
+              detail: 'Reusing matching export.',
+            })
+          } else {
+            const nextExportId = crypto.randomUUID()
+            updateUploadActivityItems([asset.id], {
+              exportId: nextExportId,
+              stage: 'exporting',
+              progress: 0,
+              detail: 'Preparing export for upload...',
+            })
+
+            const exportResult = await window.electron.runExport(trip.id, {
+              exportId: nextExportId,
+              sourceType: 'asset',
+              sourceId: asset.id,
+              presetId: request.presetId,
+              advancedSettings: request.advancedSettings,
+            })
+
+            if (uploadCancelledRef.current) {
+              updateUploadActivityItems([asset.id], {
+                stage: 'stopped',
+                detail: 'Upload stopped by user.',
+              })
+              break
+            }
+
+            if (!exportResult.success || !exportResult.exportId) {
+              updateUploadActivityItems([asset.id], {
+                stage: 'failed_export',
+                detail: exportResult.error || 'Export failed.',
+              })
+              continue
+            }
+
+            exportId = exportResult.exportId
+            updateUploadActivityItems([asset.id], {
+              exportId,
+              stage: 'queueing',
+              progress: 100,
+              detail: 'Export ready. Queueing upload...',
+            })
+          }
+
+          try {
+            const uploadTitle = `${trip.date || new Date().toISOString().split('T')[0]} - ${trip.name} - ${buildUploadAssetLabel(asset)}`
+            let jobResult = await window.electron.createUploadJob({
+              exportId,
+              title: uploadTitle,
+              description: request.description,
+              visibility: request.visibility,
+            })
+
+            if (jobResult.queueState === 'already_running') {
+              updateUploadActivityItems([asset.id], {
+                exportId,
+                stage: 'already_running',
+                detail: 'Upload already running.',
+              })
+              continue
+            }
+
+            if (jobResult.queueState === 'already_uploaded') {
+              const shouldReupload = confirmReupload(buildUploadAssetLabel(asset))
+              if (!shouldReupload) {
+                updateUploadActivityItems([asset.id], {
+                  exportId,
+                  stage: 'already_uploaded',
+                  progress: 100,
+                  detail: 'Already uploaded. Re-upload skipped.',
+                })
+                continue
+              }
+
+              jobResult = await window.electron.createUploadJob({
+                exportId,
+                title: uploadTitle,
+                description: request.description,
+                visibility: request.visibility,
+                forceReupload: true,
+              })
+
+              updateUploadActivityItems([asset.id], {
+                exportId,
+                stage: 'queueing',
+                progress: 100,
+                detail: 'Re-upload confirmed. Queueing upload...',
+              })
+            }
+
+            queuedUploads += 1
+            updateUploadActivityItems([asset.id], {
+              exportId,
+              stage: 'queued',
+              progress: 0,
+              detail: 'Queued for upload.',
+            })
+            ensureQueueRunning()
+          } catch (error) {
+            updateUploadActivityItems([asset.id], {
+              stage: 'failed_queue',
+              detail: error instanceof Error ? error.message : 'Could not queue upload.',
+            })
+          }
+        }
+
+        if (uploadCancelledRef.current) {
+          setUploadActivity((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: 'Upload batch stopped.',
+                  canDismiss: true,
+                  items: prev.items.map((item) =>
+                    ['pending', 'checking', 'exporting', 'queueing', 'queued', 'uploading'].includes(item.stage)
+                      ? { ...item, stage: 'stopped', detail: 'Upload stopped by user.' }
+                      : item
+                  ),
+                }
+              : prev
+          )
+          await refreshAssetsAfterUpload()
+          return
+        }
+
+        if (queuedUploads === 0) {
+          setUploadActivity((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: 'Nothing new was queued for upload.',
+                  canDismiss: true,
+                }
+              : prev
+          )
+          await refreshAssetsAfterUpload()
+          return
+        }
+
+        if (queueRunPromise) {
+          await queueRunPromise
+        }
+        stopUploadPolling()
+        await syncUploadActivityFromJobs(trip.id)
+
+        setUploadActivity((prev) => {
+          if (!prev) return prev
+          const failedCount = prev.items.filter((item) =>
+            item.stage === 'failed_export' || item.stage === 'failed_queue' || item.stage === 'failed_upload'
+          ).length
+          const uploadedCount = prev.items.filter((item) =>
+            item.stage === 'uploaded' || item.stage === 'already_uploaded'
+          ).length
+
+          return {
+            ...prev,
+            status:
+              failedCount > 0
+                ? `Finished with ${uploadedCount} uploaded and ${failedCount} failed.`
+                : `Finished with ${uploadedCount} uploaded.`,
+            canDismiss: true,
+          }
+        })
+      } catch (error) {
+        stopUploadPolling()
+        setUploadActivity((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: error instanceof Error ? error.message : 'Upload batch failed.',
+                items: prev.items.map((item) =>
+                  ['queued', 'uploading', 'queueing'].includes(item.stage)
+                    ? {
+                        ...item,
+                        stage: 'failed_upload',
+                        detail: error instanceof Error ? error.message : 'Upload failed.',
+                      }
+                    : item
+                ),
+                canDismiss: true,
+              }
+            : prev
+        )
+      } finally {
+        await refreshAssetsAfterUpload()
+      }
+    })()
+  }, [
+    refreshAssetsAfterUpload,
+    selectedTrip,
+    stopUploadPolling,
+    syncUploadActivityFromJobs,
+    updateUploadActivityItems,
+    uploadRequest,
+  ])
+
+  const handleStopUploadActivity = useCallback(async () => {
+    const currentActivity = uploadActivity
+    if (!currentActivity) return
+
+    uploadCancelledRef.current = true
+    stopUploadPolling()
+    await Promise.all([
+      window.electron.cancelActiveExports(),
+      window.electron.cancelUploadQueue(currentActivity.tripId),
+    ])
+
+    setUploadActivity((prev) =>
+      prev
+        ? {
+            ...prev,
+            status: 'Stopping upload batch...',
+            items: prev.items.map((item) =>
+              ['pending', 'checking', 'exporting', 'queueing', 'queued', 'uploading'].includes(item.stage)
+                ? { ...item, stage: 'stopped', detail: 'Upload stopped by user.' }
+                : item
+            ),
+          }
+        : prev
+    )
+  }, [stopUploadPolling, uploadActivity])
 
   const canvasContent = (() => {
     if (!selectedTrip) return <CanvasPlaceholder />
@@ -359,10 +890,9 @@ export function App(): React.ReactElement {
     return (
       <AssetGrid
         tripId={selectedTrip.id}
-        tripName={selectedTrip.name}
-        tripDate={selectedTrip.date}
         onSelectAsset={handleSelectAsset}
         onEditAsset={(asset) => void handleEditAsset(asset)}
+        onRequestUpload={(assets) => handleRequestUpload(assets as SelectedAsset[])}
         selectedAssetId={selectedAsset?.id ?? null}
         refreshKey={gridRefreshKey}
         assetMutation={assetMutation}
@@ -378,7 +908,11 @@ export function App(): React.ReactElement {
       onToggleMarkedForExport={handleToggleMarkedForExport}
       onToggleMarkedForUpload={handleToggleMarkedForUpload}
       onExport={handleExportAsset}
-      onUpload={handleUploadAsset}
+      onUpload={
+        selectedAsset
+          ? () => handleRequestUpload([selectedAsset])
+          : undefined
+      }
       onRename={handleRenameAsset}
       onRelink={handleRelink}
       onEdit={
@@ -431,6 +965,28 @@ export function App(): React.ReactElement {
         )}
         onOpenSettings={() => setShowSettings(true)}
       />
+      {selectedTrip && uploadRequest && (
+        <UploadPreflightDialog
+          visible={true}
+          assets={uploadRequest}
+          onClose={() => setUploadRequest(null)}
+          onStart={handleStartUploadBatch}
+        />
+      )}
+      {uploadActivity && (
+        <UploadActivityPanel
+          title={uploadActivity.title}
+          status={uploadActivity.status}
+          items={uploadActivity.items}
+          collapsed={uploadActivity.collapsed}
+          canDismiss={uploadActivity.canDismiss}
+          onToggleCollapsed={() =>
+            setUploadActivity((prev) => (prev ? { ...prev, collapsed: !prev.collapsed } : prev))
+          }
+          onStop={() => void handleStopUploadActivity()}
+          onDismiss={() => setUploadActivity((prev) => (prev?.canDismiss ? null : prev))}
+        />
+      )}
       <SettingsPanel visible={showSettings} onClose={() => setShowSettings(false)} />
     </ThemeProvider>
   )

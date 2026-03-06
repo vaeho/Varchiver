@@ -2,10 +2,10 @@
 // E4-S4.1: Export pipeline with presets
 // E4-S4.2: Advanced edit modules (crop, zoom, mute)
 
-import { execFile } from 'child_process'
-import { promisify } from 'util'
+import { spawn, type ChildProcess } from 'child_process'
 import { existsSync, writeFileSync, unlinkSync } from 'fs'
 import { join, basename } from 'path'
+import { availableParallelism, cpus } from 'os'
 import { getFfmpegPath } from '../ffmpeg/wrapper'
 import { getExportsPath } from '../paths'
 import { getAsset, getAssetByClipId } from '../db/assets'
@@ -14,8 +14,6 @@ import { getSequenceByAssetId, getSequenceItems } from '../db/sequences'
 import { PRESETS, isH265Available, type AdvancedExportSettings } from './presets'
 import { randomUUID } from 'crypto'
 import { formatFFmpegError } from '../errors'
-
-const execFileAsync = promisify(execFile)
 
 interface EditableMediaSegment {
   id: string
@@ -39,6 +37,138 @@ export interface ExportResult {
   outputPath?: string
   error?: string
   h265Fallback?: boolean
+}
+
+const activeExportProcesses = new Map<string, ChildProcess>()
+const cancelledExportIds = new Set<string>()
+
+interface RunFfmpegOptions {
+  timeout?: number
+  durationMs?: number
+  onProgress?: (percent: number) => void
+}
+
+function getExportThreadCount(): number {
+  const parallelism = typeof availableParallelism === 'function'
+    ? availableParallelism()
+    : cpus().length
+  return Math.max(2, Math.min(8, parallelism - 2))
+}
+
+function parseFfmpegTimestamp(value: string): number | null {
+  const match = value.match(/^(\d+):(\d+):(\d+)(?:\.(\d+))?$/)
+  if (!match) return null
+
+  const [, hours, minutes, seconds, fraction = '0'] = match
+  const milliseconds = Number.parseInt(fraction.padEnd(3, '0').slice(0, 3), 10)
+
+  return (
+    Number.parseInt(hours, 10) * 3_600_000 +
+    Number.parseInt(minutes, 10) * 60_000 +
+    Number.parseInt(seconds, 10) * 1_000 +
+    milliseconds
+  )
+}
+
+function runFfmpegCommand(
+  exportId: string,
+  ffmpegPath: string,
+  args: string[],
+  options: RunFfmpegOptions = {}
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const { timeout = 600_000, durationMs, onProgress } = options
+    const child = spawn(ffmpegPath, ['-progress', 'pipe:1', '-nostats', ...args], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const stderrChunks: Buffer[] = []
+    let stdoutBuffer = ''
+    let timeoutHandle: NodeJS.Timeout | null = null
+
+    const applyProgress = (percent: number) => {
+      if (!onProgress) return
+      onProgress(Math.max(0, Math.min(100, percent)))
+    }
+
+    if (timeout > 0) {
+      timeoutHandle = setTimeout(() => {
+        child.kill('SIGTERM')
+      }, timeout)
+    }
+
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdoutBuffer += chunk.toString()
+      const lines = stdoutBuffer.split(/\r?\n/)
+      stdoutBuffer = lines.pop() ?? ''
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim()
+        if (!line) continue
+
+        const [key, ...rest] = line.split('=')
+        const value = rest.join('=').trim()
+
+        if (key === 'out_time' && durationMs && durationMs > 0) {
+          const elapsedMs = parseFfmpegTimestamp(value)
+          if (elapsedMs !== null) {
+            applyProgress((elapsedMs / durationMs) * 100)
+          }
+        }
+
+        if (key === 'progress' && value === 'end') {
+          applyProgress(100)
+        }
+      }
+    })
+
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderrChunks.push(chunk)
+    })
+
+    child.on('error', (error) => {
+      if (timeoutHandle) clearTimeout(timeoutHandle)
+      if (activeExportProcesses.get(exportId) === child) {
+        activeExportProcesses.delete(exportId)
+      }
+      reject(error)
+    })
+
+    child.on('close', (code, signal) => {
+      if (timeoutHandle) clearTimeout(timeoutHandle)
+      if (activeExportProcesses.get(exportId) === child) {
+        activeExportProcesses.delete(exportId)
+      }
+
+      if (cancelledExportIds.has(exportId)) {
+        cancelledExportIds.delete(exportId)
+        reject(new Error('Export stopped by user.'))
+        return
+      }
+
+      if (code !== 0) {
+        const stderr = Buffer.concat(stderrChunks).toString().trim()
+        reject(new Error(stderr || `FFmpeg exited with code ${code ?? 'unknown'}${signal ? ` (${signal})` : ''}`))
+        return
+      }
+
+      applyProgress(100)
+      resolve()
+    })
+
+    activeExportProcesses.set(exportId, child)
+  })
+}
+
+export function cancelActiveExports(): number {
+  let cancelled = 0
+
+  for (const [exportId, child] of activeExportProcesses) {
+    cancelledExportIds.add(exportId)
+    child.kill('SIGTERM')
+    cancelled += 1
+  }
+
+  return cancelled
 }
 
 /**
@@ -186,8 +316,10 @@ function buildResolutionFilter(
  * Export a single clip to a file.
  */
 async function exportClip(
+  exportId: string,
   clip: EditableMediaSegment,
-  options: ExportOptions
+  options: ExportOptions,
+  onProgress?: (percent: number) => void
 ): Promise<ExportResult> {
   const clipAsset = getAsset(clip.assetId)
   if (!clipAsset) return { success: false, error: 'Asset not found' }
@@ -254,7 +386,12 @@ async function exportClip(
   }
 
   // Video codec & bitrate
+  args.push('-threads', String(getExportThreadCount()))
   args.push('-c:v', codec)
+  args.push('-pix_fmt', 'yuv420p')
+  if (codec === 'libx265') {
+    args.push('-tag:v', 'hvc1')
+  }
   args.push('-b:v', `${bitrate}k`)
 
   // Audio
@@ -269,7 +406,10 @@ async function exportClip(
   args.push('-y', outputPath)
 
   try {
-    await execFileAsync(ffmpeg, args, { timeout: 600_000 })
+    await runFfmpegCommand(exportId, ffmpeg, args, {
+      durationMs: Math.max(clip.endMs - clip.startMs, 1),
+      onProgress,
+    })
     return { success: true, outputPath, h265Fallback: fallback }
   } catch (err) {
     return {
@@ -284,8 +424,10 @@ async function exportClip(
  * Export an asset directly (full duration, no edits).
  */
 async function exportAsset(
+  exportId: string,
   assetId: string,
-  options: ExportOptions
+  options: ExportOptions,
+  onProgress?: (percent: number) => void
 ): Promise<ExportResult> {
   const asset = getAsset(assetId)
   if (!asset) return { success: false, error: 'Asset not found' }
@@ -293,7 +435,7 @@ async function exportAsset(
   if (asset.originType === 'compilation') {
     const sequence = getSequenceByAssetId(assetId)
     if (!sequence) return { success: false, error: 'Compilation not found' }
-    return exportSequence(sequence.id, options)
+    return exportSequence(exportId, sequence.id, options, onProgress)
   }
 
   // Imported assets export full duration; derived clip assets reuse their mirrored edit state.
@@ -309,15 +451,17 @@ async function exportAsset(
         })
       : buildAssetSegment(assetId, asset)
 
-  return exportClip(virtualClip, options)
+  return exportClip(exportId, virtualClip, options, onProgress)
 }
 
 /**
  * Export a sequence (merge multiple clips into one file).
  */
 async function exportSequence(
+  exportId: string,
   sequenceId: string,
-  options: ExportOptions
+  options: ExportOptions,
+  onProgress?: (percent: number) => void
 ): Promise<ExportResult> {
   const items = getSequenceItems(sequenceId)
   if (items.length === 0) {
@@ -331,28 +475,40 @@ async function exportSequence(
   // Export each clip to temp files, then concat
   const tempFiles: string[] = []
   let hadFallback = false
+  const segments = items.flatMap((item) => {
+    const nestedAssetId = item.assetId ?? getAssetByClipId(item.clipId ?? '')?.id
+    return nestedAssetId ? flattenAssetSegments(nestedAssetId) : []
+  })
+  const totalDurationMs = segments.reduce(
+    (sum, segment) => sum + Math.max(segment.endMs - segment.startMs, 1),
+    0
+  )
+  let processedDurationMs = 0
 
   try {
-    for (const item of items) {
-      const nestedAssetId = item.assetId ?? getAssetByClipId(item.clipId ?? '')?.id
-      if (!nestedAssetId) continue
+    for (const segment of segments) {
+      const segmentDurationMs = Math.max(segment.endMs - segment.startMs, 1)
+      const result = await exportClip(exportId, segment, {
+        ...options,
+        sourceType: 'asset',
+        sourceId: segment.assetId,
+      }, (segmentPercent) => {
+        if (!onProgress || totalDurationMs <= 0) return
+        const exportPhaseWeight = segments.length > 1 ? 92 : 100
+        const weightedPercent = (
+          (processedDurationMs + (segmentDurationMs * segmentPercent) / 100) /
+          totalDurationMs
+        ) * exportPhaseWeight
+        onProgress(weightedPercent)
+      })
 
-      const segments = flattenAssetSegments(nestedAssetId)
-
-      for (const segment of segments) {
-        const result = await exportClip(segment, {
-          ...options,
-          sourceType: 'asset',
-          sourceId: segment.assetId,
-        })
-
-        if (!result.success || !result.outputPath) {
-          return { success: false, error: `Failed to export compilation item: ${result.error}` }
-        }
-
-        tempFiles.push(result.outputPath)
-        if (result.h265Fallback) hadFallback = true
+      if (!result.success || !result.outputPath) {
+        return { success: false, error: `Failed to export compilation item: ${result.error}` }
       }
+
+      processedDurationMs += segmentDurationMs
+      tempFiles.push(result.outputPath)
+      if (result.h265Fallback) hadFallback = true
     }
 
     if (tempFiles.length === 0) {
@@ -371,19 +527,21 @@ async function exportSequence(
     const outputPath = join(outputDir, outputName)
     const ffmpeg = getFfmpegPath()
 
-    await execFileAsync(
-      ffmpeg,
-      [
-        '-f', 'concat',
-        '-safe', '0',
-        '-i', concatListPath,
-        '-c', 'copy',
-        '-movflags', '+faststart',
-        '-y',
-        outputPath,
-      ],
-      { timeout: 600_000 }
-    )
+    await runFfmpegCommand(exportId, ffmpeg, [
+      '-threads', String(getExportThreadCount()),
+      '-f', 'concat',
+      '-safe', '0',
+      '-i', concatListPath,
+      '-c', 'copy',
+      '-movflags', '+faststart',
+      '-y',
+      outputPath,
+    ], {
+      durationMs: totalDurationMs,
+      onProgress: (percent) => {
+        onProgress?.(92 + (percent * 0.08))
+      },
+    })
 
     // Clean up temp clip files (keep final merged output)
     for (const f of tempFiles) {
@@ -399,17 +557,21 @@ async function exportSequence(
 /**
  * Main export entry point.
  */
-export async function runExport(options: ExportOptions): Promise<ExportResult> {
+export async function runExport(
+  exportId: string,
+  options: ExportOptions,
+  onProgress?: (percent: number) => void
+): Promise<ExportResult> {
   switch (options.sourceType) {
     case 'clip': {
       const clip = getClip(options.sourceId)
       if (!clip) return { success: false, error: 'Clip not found' }
-      return exportClip(clip, options)
+      return exportClip(exportId, clip, options, onProgress)
     }
     case 'asset':
-      return exportAsset(options.sourceId, options)
+      return exportAsset(exportId, options.sourceId, options, onProgress)
     case 'sequence':
-      return exportSequence(options.sourceId, options)
+      return exportSequence(exportId, options.sourceId, options, onProgress)
     default:
       return { success: false, error: 'Invalid source type' }
   }

@@ -27,8 +27,9 @@ import {
 } from './db/trips'
 import { getSettings, updateSettings, type SettingsUpdate } from './db/settings-queries'
 import {
-  listAssetsByTrip,
+  listAssetViewsByTrip,
   getAsset,
+  getAssetView,
   deleteAsset,
   updateAsset,
   updateProxyStatus,
@@ -58,10 +59,11 @@ import {
 import {
   createExport,
   listExportsByTrip,
-  deleteExport,
   updateExportStatus,
+  updateExportMetadata,
+  updateExportProgress,
 } from './db/exports'
-import { runExport, type ExportOptions } from './export/service'
+import { runExport, cancelActiveExports, type ExportOptions } from './export/service'
 import { PRESETS, isH265Available } from './export/presets'
 import {
   startOAuthFlow,
@@ -75,8 +77,9 @@ import {
   createUploadJob,
   listUploadJobs,
   runUploadQueue,
-  ensureTripPlaylist,
+  cancelUploadQueue,
 } from './youtube/queue'
+import { getVideoProcessingStatuses } from './youtube/api'
 import { cleanupExportFile, cleanupTripExports } from './export/cleanup'
 import { checkForUpdates } from './updater'
 import { exportLogs } from './log-export'
@@ -84,6 +87,37 @@ import { showImportDialog, importFiles } from './import/service'
 import { checkTripIntegrity, relinkAssetFile } from './import/integrity'
 import { join, extname } from 'path'
 import { existsSync } from 'fs'
+
+function getRequestedExportMetadata(options: ExportOptions): {
+  resolution: string | null
+  bitrateKbps: number | null
+  videoCodec: string | null
+  audioCodec: string | null
+  fps: number | null
+} {
+  if (options.presetId === 'advanced_custom' && options.advancedSettings) {
+    return {
+      resolution: options.advancedSettings.resolution || null,
+      bitrateKbps: options.advancedSettings.bitrate ?? null,
+      videoCodec: options.advancedSettings.codec || null,
+      audioCodec: 'aac',
+      fps: options.advancedSettings.fpsMode === 'cap60'
+        ? 60
+        : options.advancedSettings.fpsMode === 'cap30'
+          ? 30
+          : null,
+    }
+  }
+
+  const preset = PRESETS[options.presetId]
+  return {
+    resolution: preset?.targetResolution || null,
+    bitrateKbps: preset?.bitrate ?? null,
+    videoCodec: preset?.codec || null,
+    audioCodec: 'aac',
+    fps: preset?.fpsMode === 'cap60' ? 60 : null,
+  }
+}
 
 export function registerIpcHandlers(): void {
   // App info
@@ -159,11 +193,11 @@ export function registerIpcHandlers(): void {
 
   // Assets
   ipcMain.handle(IPC_CHANNELS.ASSET_LIST, (_event, tripId: string) => {
-    return listAssetsByTrip(tripId)
+    return listAssetViewsByTrip(tripId)
   })
 
   ipcMain.handle(IPC_CHANNELS.ASSET_GET, (_event, id: string) => {
-    return getAsset(id)
+    return getAssetView(id)
   })
 
   ipcMain.handle(IPC_CHANNELS.ASSET_DELETE, (_event, id: string) => {
@@ -376,15 +410,20 @@ export function registerIpcHandlers(): void {
     async (
       _event,
       tripId: string,
-      tripName: string,
-      tripDate: string | null
+      _tripName: string,
+      _tripDate: string | null
     ) => {
-      // Auto-create playlist if enabled
-      const playlistId = await ensureTripPlaylist(tripId, tripName, tripDate)
-      // Run the queue
-      return runUploadQueue(tripId, playlistId || undefined)
+      return runUploadQueue(tripId)
     }
   )
+
+  ipcMain.handle(IPC_CHANNELS.UPLOAD_CANCEL_QUEUE, (_event, tripId: string) => {
+    return { cancelled: cancelUploadQueue(tripId) }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.UPLOAD_VIDEO_STATUS, (_event, videoIds: string[]) => {
+    return getVideoProcessingStatuses(videoIds)
+  })
 
   // Export
   ipcMain.handle(IPC_CHANNELS.EXPORT_PRESETS, () => {
@@ -400,28 +439,51 @@ export function registerIpcHandlers(): void {
     async (
       _event,
       tripId: string,
-      options: ExportOptions
+      options: ExportOptions & { exportId?: string }
     ) => {
+      const requestedMetadata = getRequestedExportMetadata(options)
       // Create export record
       const exportRecord = createExport({
+        id: options.exportId,
         tripId,
         sourceType: options.sourceType,
         sourceId: options.sourceId,
         presetId: options.presetId,
+        resolution: requestedMetadata.resolution || undefined,
+        videoCodec: requestedMetadata.videoCodec || undefined,
+        audioCodec: requestedMetadata.audioCodec || undefined,
+        bitrateKbps: requestedMetadata.bitrateKbps || undefined,
+        fps: requestedMetadata.fps || undefined,
       })
 
       updateExportStatus(exportRecord.id, 'running')
+      updateExportProgress(exportRecord.id, 0)
 
       try {
-        const result = await runExport(options)
-        if (result.success && result.outputPath) {
+        const result = await runExport(exportRecord.id, options, (progress) => {
+          updateExportProgress(exportRecord.id, progress)
+        })
+        if (result.success && result.outputPath && existsSync(result.outputPath)) {
+          if (result.h265Fallback && requestedMetadata.videoCodec === 'h265') {
+            updateExportMetadata(exportRecord.id, {
+              videoCodec: 'h264',
+            })
+          }
+          updateExportProgress(exportRecord.id, 100)
           updateExportStatus(exportRecord.id, 'success', result.outputPath)
         } else {
-          updateExportStatus(exportRecord.id, 'failed', undefined, result.error)
+          updateExportProgress(exportRecord.id, 0)
+          updateExportStatus(
+            exportRecord.id,
+            'failed',
+            undefined,
+            result.error || 'Export output file was not created.'
+          )
         }
         return { ...result, exportId: exportRecord.id }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Export failed'
+        updateExportProgress(exportRecord.id, 0)
         updateExportStatus(exportRecord.id, 'failed', undefined, msg)
         return { success: false, error: msg, exportId: exportRecord.id }
       }
@@ -433,8 +495,11 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle(IPC_CHANNELS.EXPORT_DELETE, (_event, id: string) => {
-    deleteExport(id)
-    return { success: true }
+    return cleanupExportFile(id)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.EXPORT_CANCEL_ACTIVE, () => {
+    return { cancelled: cancelActiveExports() }
   })
 
   // Export cleanup

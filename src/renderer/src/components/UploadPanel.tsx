@@ -21,9 +21,25 @@ interface UploadPanelProps {
 }
 
 interface QueueResult {
-  uploaded: { jobId: string; videoId: string; title: string }[]
-  failed: { jobId: string; error: string }[]
-  skipped: { jobId: string; reason: string }[]
+  uploaded: {
+    jobId: string
+    exportId: string
+    videoId: string
+    title: string
+    playlistStatus: 'added' | 'not_requested' | 'failed'
+    warning?: string
+  }[]
+  failed: { jobId: string; exportId: string; title: string; error: string; retryCount: number }[]
+  skipped: { jobId: string; exportId: string; title: string; reason: string }[]
+}
+
+interface CreateUploadJobResult {
+  job: {
+    id: string
+    exportId: string
+    status: string
+  }
+  queueState: 'created' | 'requeued' | 'already_running' | 'already_uploaded'
 }
 
 export function UploadPanel({ tripId, tripName, tripDate, exports }: UploadPanelProps) {
@@ -54,6 +70,8 @@ export function UploadPanel({ tripId, tripName, tripDate, exports }: UploadPanel
     setReport(null)
 
     try {
+      let queuedCount = 0
+
       // Create upload jobs for each successful export
       for (let i = 0; i < successfulExports.length; i++) {
         const exp = successfulExports[i]
@@ -61,12 +79,25 @@ export function UploadPanel({ tripId, tripName, tripDate, exports }: UploadPanel
           ? `${title} - Clip ${i + 1}`
           : title
 
-        await window.electron.createUploadJob({
+        const jobResult = (await window.electron.createUploadJob({
           exportId: exp.id,
           title: jobTitle,
           description,
           visibility,
+        })) as CreateUploadJobResult
+
+        if (jobResult.queueState === 'created' || jobResult.queueState === 'requeued') {
+          queuedCount += 1
+        }
+      }
+
+      if (queuedCount === 0) {
+        setReport({
+          uploaded: [],
+          failed: [],
+          skipped: [],
         })
+        return
       }
 
       // Run the queue
@@ -75,7 +106,13 @@ export function UploadPanel({ tripId, tripName, tripDate, exports }: UploadPanel
     } catch (err) {
       setReport({
         uploaded: [],
-        failed: [{ jobId: 'unknown', error: err instanceof Error ? err.message : 'Upload failed' }],
+        failed: [{
+          jobId: 'unknown',
+          exportId: 'unknown',
+          title: 'Upload',
+          error: err instanceof Error ? err.message : 'Upload failed',
+          retryCount: 0,
+        }],
         skipped: [],
       })
     } finally {

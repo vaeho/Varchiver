@@ -38,6 +38,14 @@ export function formatFFmpegError(raw: string): string {
  * Parse YouTube API errors into user-friendly messages.
  */
 export function formatYouTubeError(raw: string): string {
+  if (
+    raw.includes('SERVICE_DISABLED') ||
+    raw.includes('accessNotConfigured') ||
+    raw.includes('youtube.googleapis.com') ||
+    raw.includes('YouTube Data API v3 has not been used in project')
+  ) {
+    return 'YouTube Data API is disabled for the configured Google Cloud project. Enable YouTube Data API v3 in Google Cloud Console, wait a few minutes, then try again.'
+  }
   if (raw.includes('quotaExceeded')) {
     return 'YouTube API quota exceeded. Try again tomorrow or request a quota increase.'
   }

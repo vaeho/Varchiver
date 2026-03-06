@@ -103,10 +103,13 @@ export const IPC_CHANNELS = {
   UPLOAD_CREATE_JOB: 'upload:createJob',
   UPLOAD_LIST: 'upload:list',
   UPLOAD_RUN_QUEUE: 'upload:runQueue',
+  UPLOAD_CANCEL_QUEUE: 'upload:cancelQueue',
+  UPLOAD_VIDEO_STATUS: 'upload:videoStatus',
   // Export
   EXPORT_RUN: 'export:run',
   EXPORT_LIST: 'export:list',
   EXPORT_DELETE: 'export:delete',
+  EXPORT_CANCEL_ACTIVE: 'export:cancelActive',
   EXPORT_PRESETS: 'export:presets',
   EXPORT_CHECK_H265: 'export:checkH265',
   // Export cleanup

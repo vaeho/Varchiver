@@ -1,0 +1,318 @@
+.upload-preflight-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-overlay);
+}
+
+.upload-preflight-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--elevation-xl);
+}
+
+.upload-preflight-header,
+.upload-preflight-footer {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.upload-preflight-footer {
+  border-top: 1px solid var(--color-border-subtle);
+  border-bottom: none;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.upload-preflight-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.upload-preflight-subtitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.upload-preflight-close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.upload-preflight-close:hover:not(:disabled) {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.upload-preflight-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.upload-preflight-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.upload-preflight-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.upload-preflight-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.upload-preflight-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.upload-preflight-preset {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  font-family: inherit;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.upload-preflight-preset:hover:not(:disabled) {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-hover);
+}
+
+.upload-preflight-preset--active {
+  border-color: var(--color-accent-default);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+}
+
+.upload-preflight-preset-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.upload-preflight-preset-desc {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.upload-preflight-link {
+  width: fit-content;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--color-accent-text);
+  cursor: pointer;
+}
+
+.upload-preflight-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.upload-preflight-advanced,
+.upload-preflight-youtube {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.upload-preflight-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.upload-preflight-field--full {
+  grid-column: 1 / -1;
+}
+
+.upload-preflight-field span {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.upload-preflight-field input,
+.upload-preflight-field select,
+.upload-preflight-field textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--color-text-primary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.upload-preflight-field input:focus,
+.upload-preflight-field select:focus,
+.upload-preflight-field textarea:focus {
+  outline: none;
+  border-color: var(--color-accent-default);
+}
+
+.upload-preflight-asset-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.upload-preflight-asset-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--color-bg-elevated);
+}
+
+.upload-preflight-asset-row + .upload-preflight-asset-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.upload-preflight-asset-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.upload-preflight-asset-name {
+  font-size: 12px;
+  color: var(--color-text-primary);
+  word-break: break-word;
+}
+
+.upload-preflight-asset-meta {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.upload-preflight-asset-state {
+  flex: 0 0 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.upload-preflight-asset-state small {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.upload-preflight-notice {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+}
+
+.upload-preflight-notice--warning {
+  color: var(--color-status-warning);
+}
+
+.upload-preflight-notice--success {
+  color: var(--color-status-success);
+}
+
+.upload-preflight-btn {
+  padding: 8px 14px;
+  font-size: 12px;
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  background: var(--color-bg-hover);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.upload-preflight-btn:hover:not(:disabled) {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-active);
+}
+
+.upload-preflight-btn--primary {
+  background: var(--color-accent-default);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.upload-preflight-btn--primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.upload-preflight-btn:disabled,
+.upload-preflight-close:disabled,
+.upload-preflight-preset:disabled,
+.upload-preflight-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+  .upload-preflight-presets,
+  .upload-preflight-advanced,
+  .upload-preflight-youtube {
+    grid-template-columns: 1fr;
+  }
+
+  .upload-preflight-asset-row {
+    flex-direction: column;
+  }
+
+  .upload-preflight-asset-state {
+    flex-basis: auto;
+    text-align: left;
+  }
+}

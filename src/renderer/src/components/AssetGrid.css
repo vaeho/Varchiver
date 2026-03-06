@@ -378,6 +378,11 @@
   color: #ffffff;
 }
 
+.asset-card-badge--uploaded {
+  background: rgba(52, 211, 153, 0.92);
+  color: #052c1f;
+}
+
 .asset-card-badge--clip {
   left: auto;
   right: 4px;

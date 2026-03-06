@@ -38,14 +38,16 @@ interface Asset {
   zoomPreset: string | null
   markedForExport: boolean
   markedForUpload: boolean
+  uploadedToYoutube: boolean
+  youtubeVideoId: string | null
+  youtubePlaylistId: string | null
 }
 
 interface AssetGridProps {
   tripId: string
-  tripName: string
-  tripDate: string | null
   onSelectAsset?: (asset: Asset | null) => void
   onEditAsset?: (asset: Asset) => void
+  onRequestUpload?: (assets: Asset[]) => void
   selectedAssetId?: string | null
   refreshKey?: number
   assetMutation?: {
@@ -135,6 +137,9 @@ function AssetCard({
   if (asset.kind === 'highlight') {
     leftBadges.push({ label: 'Highlight', className: 'asset-card-badge--highlight' })
   }
+  if (asset.uploadedToYoutube) {
+    leftBadges.push({ label: 'Uploaded', className: 'asset-card-badge--uploaded' })
+  }
   if (asset.markedForExport) {
     leftBadges.push({ label: 'Export', className: 'asset-card-badge--export' })
   }
@@ -209,15 +214,6 @@ function AssetCard({
   )
 }
 
-interface ExportRecord {
-  id: string
-  sourceType: string
-  sourceId: string
-  status: string
-  outputPath: string | null
-  createdAt: string
-}
-
 interface ActionNotice {
   tone: 'success' | 'warning' | 'error'
   message: string
@@ -231,10 +227,9 @@ interface SequenceRecord {
 
 export function AssetGrid({
   tripId,
-  tripName,
-  tripDate,
   onSelectAsset,
   onEditAsset,
+  onRequestUpload,
   selectedAssetId,
   refreshKey,
   assetMutation,
@@ -590,12 +585,6 @@ export function AssetGrid({
     }
   }
 
-  const buildUploadTitle = (asset: Asset) => {
-    const datePrefix = tripDate || new Date().toISOString().split('T')[0]
-    const sourceName = buildAssetLabel(asset) || 'Video'
-    return `${datePrefix} - ${tripName} - ${sourceName}`
-  }
-
   const runExportForAssets = async (targetAssets: Asset[]) => {
     if (targetAssets.length === 0) return
 
@@ -631,81 +620,6 @@ export function AssetGrid({
           failureCount > 0
             ? `Exported ${successCount} asset${successCount === 1 ? '' : 's'} with ${failureCount} failure${failureCount === 1 ? '' : 's'}.`
             : `Exported ${successCount} asset${successCount === 1 ? '' : 's'}.`,
-      })
-    } finally {
-      setRunningAction(null)
-    }
-  }
-
-  const runUploadForAssets = async (targetAssets: Asset[]) => {
-    if (targetAssets.length === 0) return
-
-    try {
-      const ytStatus = await window.electron.ytStatus()
-      if (!ytStatus.connected) {
-        setActionNotice({
-          tone: 'error',
-          message: 'Connect your YouTube account in Settings before uploading.',
-        })
-        return
-      }
-
-      setRunningAction('upload')
-      setActionNotice(null)
-
-      const exports = (await window.electron.listExports(tripId)) as ExportRecord[]
-      const latestSuccessfulByAsset = new Map<string, ExportRecord>()
-
-      for (const record of exports) {
-        if (record.sourceType !== 'asset' || record.status !== 'success' || !record.outputPath) continue
-        const previous = latestSuccessfulByAsset.get(record.sourceId)
-        if (!previous || previous.createdAt < record.createdAt) {
-          latestSuccessfulByAsset.set(record.sourceId, record)
-        }
-      }
-
-      let queuedCount = 0
-      let missingExports = 0
-
-      for (const asset of targetAssets) {
-        const exportRecord = latestSuccessfulByAsset.get(asset.id)
-        if (!exportRecord) {
-          missingExports += 1
-          continue
-        }
-
-        await window.electron.createUploadJob({
-          exportId: exportRecord.id,
-          title: buildUploadTitle(asset),
-          description: '',
-          visibility: 'unlisted',
-        })
-        queuedCount += 1
-      }
-
-      if (queuedCount === 0) {
-        setActionNotice({
-          tone: 'warning',
-          message: missingExports > 0
-            ? 'Upload needs exported files first. Export the selected assets, then upload.'
-            : 'No assets were ready to upload.',
-        })
-        return
-      }
-
-      const report = await window.electron.runUploadQueue(tripId, tripName, tripDate)
-      setShowActionsMenu(false)
-      setActionNotice({
-        tone: report.failed.length > 0 || report.skipped.length > 0 ? 'warning' : 'success',
-        message:
-          report.failed.length > 0 || report.skipped.length > 0
-            ? `Uploaded ${report.uploaded.length}, failed ${report.failed.length}, skipped ${report.skipped.length}${missingExports > 0 ? `, ${missingExports} need export` : ''}.`
-            : `Uploaded ${report.uploaded.length} asset${report.uploaded.length === 1 ? '' : 's'}${missingExports > 0 ? `, ${missingExports} still need export` : ''}.`,
-      })
-    } catch (err) {
-      setActionNotice({
-        tone: 'error',
-        message: err instanceof Error ? err.message : 'Upload failed.',
       })
     } finally {
       setRunningAction(null)
@@ -840,10 +754,9 @@ export function AssetGrid({
           {filter === 'markedUpload' && markedForUploadCount > 0 && (
             <button
               className="asset-import-btn"
-              onClick={() => void runUploadForAssets(assets.filter((asset) => asset.markedForUpload))}
-              disabled={runningAction !== null}
+              onClick={() => onRequestUpload?.(assets.filter((asset) => asset.markedForUpload))}
             >
-              {runningAction === 'upload' ? 'Uploading...' : 'Upload Marked'}
+              Upload Marked
             </button>
           )}
           <button
@@ -917,10 +830,10 @@ export function AssetGrid({
                 >
                   Export Selected
                 </button>
-                <button
+                  <button
                   className="asset-actions-menu-btn"
                   onClick={() => {
-                    void runUploadForAssets(selectedAssets)
+                    onRequestUpload?.(selectedAssets)
                   }}
                 >
                   Upload Selected
@@ -1050,8 +963,8 @@ export function AssetGrid({
           <button
             className="asset-actions-menu-btn"
             onClick={() => {
-              void runUploadForAssets(contextMenuAssets)
               setContextMenu(null)
+              onRequestUpload?.(contextMenuAssets)
             }}
           >
             {contextMenuAssets.length > 1 ? 'Upload Selection' : 'Upload Asset'}

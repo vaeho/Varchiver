@@ -19,7 +19,7 @@ const REDIRECT_PORT = 28749
 const REDIRECT_URI = `http://localhost:${REDIRECT_PORT}/callback`
 const SCOPES = [
   'https://www.googleapis.com/auth/youtube.upload',
-  'https://www.googleapis.com/auth/youtube',
+  'https://www.googleapis.com/auth/youtube.force-ssl',
 ].join(' ')
 
 interface TokenData {

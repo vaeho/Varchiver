@@ -11,6 +11,7 @@ import { getDbPath } from '../paths'
 import * as schema from './schema'
 import { createAsset, syncDerivedAssetForClip } from './assets'
 import { addAssetToSequence, getSequenceItems, syncCompilationAsset } from './sequences'
+import { sweepGeneratedArtifacts } from '../cleanup/generated-artifacts'
 
 let _db: ReturnType<typeof drizzle> | null = null
 let _sqlite: Database.Database | null = null
@@ -59,11 +60,20 @@ export function initDatabase(): ReturnType<typeof drizzle> {
   backfillDerivedClipAssets()
   backfillCompilationAssets()
   backfillSequenceItemAssets()
+  sweepAndLogGeneratedArtifacts()
 
   // Ensure settings row exists
   ensureDefaultSettings()
 
   return _db
+}
+
+function sweepAndLogGeneratedArtifacts(): void {
+  const removed = sweepGeneratedArtifacts()
+  const totalRemoved = removed.thumbnails + removed.proxies + removed.exports
+  if (totalRemoved > 0) {
+    console.log(`[DB] Cleaned generated artifacts: ${removed.thumbnails} thumbnails, ${removed.proxies} proxies, ${removed.exports} exports`)
+  }
 }
 
 function hasColumn(tableName: string, columnName: string): boolean {

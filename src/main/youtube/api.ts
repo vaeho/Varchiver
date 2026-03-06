@@ -2,6 +2,7 @@
 // E5-S5.2/S5.3: Upload and playlist operations
 
 import { createReadStream, statSync } from 'fs'
+import { request as httpsRequest } from 'https'
 import { getAccessToken } from './oauth'
 
 const API_BASE = 'https://www.googleapis.com'
@@ -18,9 +19,136 @@ interface UploadResult {
   title: string
 }
 
+interface UploadProgress {
+  percent: number
+  uploadedBytes: number
+  totalBytes: number
+}
+
+interface ChunkUploadResult {
+  complete: boolean
+  responseBody?: {
+    id: string
+    snippet: { title: string }
+  }
+  uploadedBytes?: number
+}
+
+const UPLOAD_CHUNK_SIZE = 8 * 1024 * 1024
+
+function uploadChunk(
+  uploadUrl: string,
+  token: string,
+  filePath: string,
+  start: number,
+  end: number,
+  totalBytes: number,
+  signal?: AbortSignal,
+  onChunkProgress?: (uploadedBytes: number) => void
+): Promise<ChunkUploadResult> {
+  return new Promise((resolve, reject) => {
+    const url = new URL(uploadUrl)
+    const chunkLength = end - start + 1
+    const request = httpsRequest(url, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'video/mp4',
+        'Content-Length': String(chunkLength),
+        'Content-Range': `bytes ${start}-${end}/${totalBytes}`,
+      },
+    }, (response) => {
+      const bodyChunks: Buffer[] = []
+
+      response.on('data', (chunk: string | Buffer) => {
+        bodyChunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk)
+      })
+
+      response.on('end', () => {
+        const body = Buffer.concat(bodyChunks).toString()
+
+        if (response.statusCode === 308) {
+          const rangeHeader = response.headers.range
+          const uploadedRange = Array.isArray(rangeHeader) ? rangeHeader[0] : rangeHeader
+          const uploadedEnd = uploadedRange?.match(/bytes=0-(\d+)/)?.[1]
+          resolve({
+            complete: false,
+            uploadedBytes: uploadedEnd ? Number.parseInt(uploadedEnd, 10) + 1 : end + 1,
+          })
+          return
+        }
+
+        if ((response.statusCode ?? 0) < 200 || (response.statusCode ?? 0) >= 300) {
+          reject(new Error(`Upload failed: ${body || `HTTP ${response.statusCode}`}`))
+          return
+        }
+
+        try {
+          resolve({
+            complete: true,
+            responseBody: JSON.parse(body) as { id: string; snippet: { title: string } },
+            uploadedBytes: end + 1,
+          })
+        } catch (error) {
+          reject(error)
+        }
+      })
+    })
+
+    request.setTimeout(120_000, () => {
+      request.destroy(new Error('Upload request timed out'))
+    })
+
+    request.on('error', reject)
+
+    const abortUpload = () => {
+      const abortError = new Error('Upload aborted')
+      abortError.name = 'AbortError'
+      request.destroy(abortError)
+    }
+
+    if (signal) {
+      if (signal.aborted) {
+        abortUpload()
+        return
+      }
+      signal.addEventListener('abort', abortUpload, { once: true })
+    }
+
+    const uploadStream = createReadStream(filePath, { start, end })
+    let uploadedInChunk = 0
+
+    uploadStream.on('data', (chunk: string | Buffer) => {
+      const buffer = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
+      uploadedInChunk += buffer.length
+      onChunkProgress?.(Math.min(start + uploadedInChunk, totalBytes))
+    })
+
+    uploadStream.on('error', (error) => {
+      request.destroy(error)
+    })
+
+    request.on('close', () => {
+      if (signal) {
+        signal.removeEventListener('abort', abortUpload)
+      }
+    })
+
+    uploadStream.pipe(request)
+  })
+}
+
 interface PlaylistResult {
   playlistId: string
   title: string
+}
+
+export interface VideoProcessingStatus {
+  videoId: string
+  uploadStatus: string | null
+  processingStatus: string | null
+  rejectionReason: string | null
+  failureReason: string | null
 }
 
 /**
@@ -29,7 +157,8 @@ interface PlaylistResult {
 export async function uploadVideo(
   filePath: string,
   metadata: UploadMetadata,
-  onProgress?: (percent: number) => void
+  signal?: AbortSignal,
+  onProgress?: (progress: UploadProgress) => void
 ): Promise<UploadResult> {
   const token = await getAccessToken()
   const fileSize = statSync(filePath).size
@@ -45,6 +174,7 @@ export async function uploadVideo(
         'X-Upload-Content-Length': String(fileSize),
         'X-Upload-Content-Type': 'video/mp4',
       },
+      signal,
       body: JSON.stringify({
         snippet: {
           title: metadata.title,
@@ -67,29 +197,51 @@ export async function uploadVideo(
   const uploadUrl = initResponse.headers.get('location')
   if (!uploadUrl) throw new Error('No upload URL returned')
 
-  // Step 2: Upload the file
-  const fileBuffer = await readFileAsBuffer(filePath)
+  let uploadedBytes = 0
+  let result: { id: string; snippet: { title: string } } | null = null
 
-  const uploadResponse = await fetch(uploadUrl, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'video/mp4',
-      'Content-Length': String(fileSize),
-    },
-    body: fileBuffer,
+  onProgress?.({
+    percent: 0,
+    uploadedBytes: 0,
+    totalBytes: fileSize,
   })
 
-  if (!uploadResponse.ok) {
-    const err = await uploadResponse.text()
-    throw new Error(`Upload failed: ${err}`)
+  while (uploadedBytes < fileSize) {
+    const chunkEnd = Math.min(uploadedBytes + UPLOAD_CHUNK_SIZE, fileSize) - 1
+    const chunkResult = await uploadChunk(
+      uploadUrl,
+      token,
+      filePath,
+      uploadedBytes,
+      chunkEnd,
+      fileSize,
+      signal,
+      (bytesSent) => {
+        onProgress?.({
+          percent: Math.max(0, Math.min(100, (bytesSent / fileSize) * 100)),
+          uploadedBytes: bytesSent,
+          totalBytes: fileSize,
+        })
+      }
+    )
+
+    uploadedBytes = chunkResult.uploadedBytes ?? (chunkEnd + 1)
+
+    onProgress?.({
+      percent: Math.max(0, Math.min(100, (uploadedBytes / fileSize) * 100)),
+      uploadedBytes,
+      totalBytes: fileSize,
+    })
+
+    if (chunkResult.complete) {
+      result = chunkResult.responseBody ?? null
+      break
+    }
   }
 
-  const result = (await uploadResponse.json()) as {
-    id: string
-    snippet: { title: string }
+  if (!result) {
+    throw new Error('Upload ended before YouTube confirmed the video resource.')
   }
-
-  onProgress?.(100)
 
   return {
     videoId: result.id,
@@ -178,10 +330,43 @@ export async function addVideoToPlaylist(
   }
 }
 
-/**
- * Read a file into a Buffer for upload.
- */
-async function readFileAsBuffer(filePath: string): Promise<Buffer> {
-  const { readFile } = await import('fs/promises')
-  return readFile(filePath)
+export async function getVideoProcessingStatuses(videoIds: string[]): Promise<VideoProcessingStatus[]> {
+  if (videoIds.length === 0) return []
+
+  const token = await getAccessToken()
+  const response = await fetch(
+    `${API_BASE}/youtube/v3/videos?part=status,processingDetails&id=${encodeURIComponent(videoIds.join(','))}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  )
+
+  if (!response.ok) {
+    const err = await response.text()
+    throw new Error(`Video status lookup failed: ${err}`)
+  }
+
+  const data = (await response.json()) as {
+    items?: Array<{
+      id: string
+      status?: {
+        uploadStatus?: string
+        rejectionReason?: string
+      }
+      processingDetails?: {
+        processingStatus?: string
+        processingFailureReason?: string
+      }
+    }>
+  }
+
+  return (data.items ?? []).map((item) => ({
+    videoId: item.id,
+    uploadStatus: item.status?.uploadStatus ?? null,
+    processingStatus: item.processingDetails?.processingStatus ?? null,
+    rejectionReason: item.status?.rejectionReason ?? null,
+    failureReason: item.processingDetails?.processingFailureReason ?? null,
+  }))
 }

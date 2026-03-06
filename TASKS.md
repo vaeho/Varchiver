@@ -8,7 +8,7 @@ This tracker covers active post-MVP stabilization work.
 |---|---|---|
 | RC1 Stability and Tooling | IN_PROGRESS | Editor trim-first workflow is in place; playback/performance validation still remains |
 | RC1 Manual QA | BLOCKED | Exploratory pass surfaced multiple P0 workflow blockers before formal cross-platform signoff |
-| RC1 UX and Workflow Corrections | IN_PROGRESS | Trip-level compilations now land as real assets; upload hardening still remains |
+| RC1 UX and Workflow Corrections | IN_PROGRESS | Trip-level compilations now land as real assets; upload pipeline now streams from disk and surfaces uploaded state, with live YouTube validation still remaining |
 | RC1 Branch and Release Hygiene | NOT_STARTED | Consolidate branches and publish clean baseline |
 
 ## Story RC1-S1: Playback and Proxy Reliability
@@ -66,7 +66,7 @@ Progress Notes:
 - Story ID: `RC1-S4`
 - Status: `DONE`
 - Priority: `P0`
-- Last Updated: `2026-03-06`
+- Last Updated: `2026-03-07`
 - Assignee: `vaeho`
 
 Task Checklist:
@@ -161,6 +161,12 @@ Progress Notes:
 - `2026-03-06` `Create Clip` now syncs a real derived highlight asset into the grid so clips participate in the same asset-first export/upload workflow instead of remaining hidden internal-only records.
 - `2026-03-06` Compilation assets now export through the same bulk asset workflow as raw and clip-derived assets, so the remaining upload work is focused on YouTube validation and retry/reporting polish.
 - `2026-03-06` Added direct export/upload actions in the inspector plus per-asset context menus in the grid, then replaced full-grid refreshes for common asset mutations with local patches to avoid visible canvas flicker during mark/queue updates.
+- `2026-03-06` Reworked `Upload` into a preflight-driven batch flow: users now choose quality/export settings and YouTube metadata at upload time, matching exports are reused automatically, missing exports are prepared in the background, and upload submissions append into a shared queue runner instead of requiring manual export-first steps.
+- `2026-03-06` Tightened the YouTube integration against the official API docs: upload scope narrowed to `youtube.upload` + `youtube.force-ssl`, resumable uploads now stream files from disk instead of buffering whole exports in memory, and asset rows now surface successful YouTube uploads as persistent uploaded state in the grid and inspector.
+- `2026-03-06` Reworked upload execution so the preflight dialog is only a launcher: batch prep now continues in a persistent background activity panel with per-asset state, uploads can be stopped mid-run, and FFmpeg export prep is capped to a lower thread count to avoid saturating every CPU core during upload preparation.
+- `2026-03-06` Fixed upload queue timing so uploads can begin as soon as the first asset is prepared instead of waiting for the whole batch, blocked stale/missing export files from being reused as valid upload inputs, and added startup/delete cleanup for orphaned exports, proxies, thumbnails, and stale temp artifacts.
+- `2026-03-07` Removed playlist creation as a blocker ahead of the first upload, switched background exports to emit real FFmpeg progress, switched YouTube uploads to emit real streamed byte progress, and wired the floating upload activity panel to poll true export/upload state instead of only coarse queued/running guesses.
+- `2026-03-07` Ran a direct live upload diagnostic against a real exported MP4 after enabling YouTube Data API v3; resumable chunk upload completed successfully and returned a real YouTube video ID, confirming the app needed the explicit chunked upload path rather than the previous opaque startup flow.
 
 ## Story RC1-S8: Preview Performance and Perceived Latency
 - Story ID: `RC1-S8`
